@@ -1,9 +1,9 @@
 {
 	"name": "xiaohongshu-fisher",
-	"publisher": "SmilingPixel",
+	"publisher": "smiling-pixel",
 	"displayName": "Xiaohongshu Fisher",
 	"description": "%extension.description%",
-	"version": "0.0.1",
+	"version": "0.1.0",
 	"repository": {
 		"type": "git",
 		"url": "https://github.com/SmilingPixel/xiaohongshu-fisher.git"
