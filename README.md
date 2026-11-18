@@ -83,13 +83,21 @@ pnpm run package
 
 Packaging automatically compiles the extension and runs `test:package`, which verifies that the Playwright files selected for packaging can load independently in a temporary directory outside the repository. Because `vsce` cannot preserve symlink relationships from pnpm's default dependency layout, this repository uses a flat layout through `nodeLinker: hoisted` in `pnpm-workspace.yaml`. The extracted VSIX must be able to resolve `playwright` and `playwright-core`, so do not package with `--no-dependencies`.
 
-After successful packaging, `xiaohongshu-fisher-0.0.1.vsix` is created in the repository root. Choose **Install from VSIX…** in the VS Code Extensions view, or use the following command to replace an older installation:
+After successful packaging, `xiaohongshu-fisher-0.1.0.vsix` is created in the repository root. Choose **Install from VSIX…** in the VS Code Extensions view, or use the following command to replace an older installation:
 
 ```sh
-code --install-extension xiaohongshu-fisher-0.0.1.vsix --force
+code --install-extension xiaohongshu-fisher-0.1.0.vsix --force
 ```
 
 Reload the VS Code window after replacing the installation. See the [extension publishing documentation](https://code.visualstudio.com/api/working-with-extensions/publishing-extension) for publishing commands and full requirements.
+
+## Publishing with GitHub Actions
+
+The repository includes `.github/workflows/publish.yml` to publish the extension to the Visual Studio Marketplace using [Trusted Publishing (OIDC)](https://code.visualstudio.com/api/working-with-extensions/publishing-extension#github-actions) without storing a personal access token (PAT) in repository secrets.
+
+1. Sign in to the [Visual Studio Marketplace publisher management page](https://marketplace.visualstudio.com/manage), open the `smiling-pixel` publisher, and select **Trusted Publishing**.
+2. Create a policy with the repository owner (`SmilingPixel`), repository name (`xiaohongshu-fisher`), and workflow filename (`publish.yml`), leaving the environment field empty unless an environment is added to the job.
+3. Trigger the workflow by pushing a version tag matching `v*`, publishing a GitHub release, or running **Publish** manually from the GitHub Actions tab. The workflow installs dependencies with `pnpm`, runs `compile`, `lint`, `test:unit`, and `test:package`, and publishes with `vsce publish --oidc`.
 
 ## Troubleshooting extension activation
 

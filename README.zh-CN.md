@@ -83,13 +83,21 @@ pnpm run package
 
 打包时会自动编译扩展并运行 `test:package`，在仓库外的临时目录中验证待打包的 Playwright 文件能否独立加载。由于 `vsce` 收集依赖时无法保留 pnpm 默认布局中的符号链接关系，仓库通过 `pnpm-workspace.yaml` 的 `nodeLinker: hoisted` 配置使用平铺依赖布局。VSIX 解压后必须能够正常找到 `playwright` 和 `playwright-core`，因此不要使用 `--no-dependencies` 打包。
 
-打包成功后，仓库根目录会生成 `xiaohongshu-fisher-0.0.1.vsix`。可以在 VS Code 扩展视图中选择“从 VSIX 安装…”，或使用以下命令覆盖安装旧版本：
+打包成功后，仓库根目录会生成 `xiaohongshu-fisher-0.1.0.vsix`。可以在 VS Code 扩展视图中选择“从 VSIX 安装…”，或使用以下命令覆盖安装旧版本：
 
 ```sh
-code --install-extension xiaohongshu-fisher-0.0.1.vsix --force
+code --install-extension xiaohongshu-fisher-0.1.0.vsix --force
 ```
 
 覆盖安装后，请重新加载 VS Code 窗口。发布相关命令和完整要求请参考[扩展发布文档](https://code.visualstudio.com/api/working-with-extensions/publishing-extension)。
+
+## 使用 GitHub Actions 发布
+
+仓库包含 `.github/workflows/publish.yml`，可通过[受信任发布（Trusted Publishing / OIDC）](https://code.visualstudio.com/api/working-with-extensions/publishing-extension#github-actions)将扩展发布到 Visual Studio Marketplace，无需在仓库密钥中保存个人访问令牌（PAT）。
+
+1. 登录 [Visual Studio Marketplace 发布者管理页面](https://marketplace.visualstudio.com/manage)，打开 `smiling-pixel` 发布者并选择 **Trusted Publishing**。
+2. 创建策略，填写仓库所有者（`SmilingPixel`）、仓库名称（`xiaohongshu-fisher`）和工作流文件名（`publish.yml`）；若未为任务配置 GitHub 环境，环境字段留空。
+3. 推送匹配 `v*` 的版本标签、发布 GitHub Release，或在 GitHub Actions 页面手动运行 **Publish** 工作流即可触发发布。工作流会使用 `pnpm` 安装依赖，依次运行 `compile`、`lint`、`test:unit` 和 `test:package`，最后通过 `vsce publish --oidc` 完成发布。
 
 ## 扩展激活故障排查
 
