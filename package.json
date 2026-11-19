@@ -21,25 +21,6 @@
 	],
 	"main": "./out/extension.js",
 	"contributes": {
-		"configuration": {
-			"title": "Xiaohongshu Fisher",
-			"properties": {
-				"xiaohongshu-fisher.browserMode": {
-					"type": "string",
-					"enum": [
-						"headless",
-						"window"
-					],
-					"enumDescriptions": [
-						"%settings.browserMode.headless%",
-						"%settings.browserMode.window%"
-					],
-					"default": "headless",
-					"scope": "machine",
-					"description": "%settings.browserMode.description%"
-				}
-			}
-		},
 		"commands": [
 			{
 				"command": "xiaohongshu-fisher.refreshHomeFeed",
