@@ -1,8 +1,5 @@
 {
 	"extension.description": "在 Visual Studio Code 中浏览和阅读小红书笔记。",
-	"settings.browserMode.description": "浏览器运行模式，默认使用不显示窗口的 headless 模式。更改后请重新加载 VS Code 窗口。",
-	"settings.browserMode.headless": "不显示浏览器窗口。登录和内容浏览共用同一会话。",
-	"settings.browserMode.window": "使用普通 Chromium，需要图形桌面。启动或打开页面时可能出现窗口弹出、跳动或焦点切换；自动最小化也可能失败，影响使用体验。",
 	"commands.refreshHomeFeed": "xiaohongshu-fisher: 刷新推荐",
 	"commands.refreshExploreFeed": "xiaohongshu-fisher: 刷新发现",
 	"commands.searchNotes": "xiaohongshu-fisher: 搜索小红书笔记",
