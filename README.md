@@ -11,7 +11,7 @@ Browse and read Xiaohongshu notes in VS Code. The current version provides Home,
 ## Usage
 
 1. Open **Xiaohongshu** in the Activity Bar.
-2. On first use, select **Scan to Log In** on the sidebar welcome page, or use the login icon in any view's title bar. The login page automatically fetches and displays a QR code. Scan it with the Xiaohongshu app and confirm the login; no separate image editor is needed. By default, the extension starts a dedicated headless Chromium instance in the background.
+2. On first use, select **Scan to Log In** on the sidebar welcome page, or use the login icon in any view's title bar. The login page automatically fetches and displays a QR code. Scan it with the Xiaohongshu app and confirm the login; no separate image editor is needed. The extension starts a dedicated headless Chromium instance in the background.
 3. Return to VS Code and select Refresh in the **Home** or **Explore** view's title bar. To search, run **xiaohongshu-fisher: Search Xiaohongshu Notes** from the **Search Results** view.
 4. Select a note to open the integrated reader. The reader also offers **Open in Browser**.
 
@@ -117,7 +117,7 @@ For Remote SSH and Dev Containers, install dependencies **on the remote host or 
 
 The extension supports English and Simplified Chinese and follows the VS Code display language automatically. Run **Configure Display Language** in VS Code to switch languages, then restart when prompted. Unsupported languages and missing translations fall back to English. The extension does not provide a separate language setting.
 
-Commands, settings, sidebar views, QR login controls, and reader controls are localized. Xiaohongshu notes, nicknames, and official page content remain in their original language. Diagnostic logs in the `Xiaohongshu Fisher` output channel are always in English.
+Commands, sidebar views, QR login controls, and reader controls are localized. Xiaohongshu notes, nicknames, and official page content remain in their original language. Diagnostic logs in the `Xiaohongshu Fisher` output channel are always in English.
 
 ## License
 
