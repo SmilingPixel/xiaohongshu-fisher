@@ -83,10 +83,10 @@ pnpm run package
 
 Packaging automatically compiles the extension and runs `test:package`, which verifies that the Playwright files selected for packaging can load independently in a temporary directory outside the repository. Because `vsce` cannot preserve symlink relationships from pnpm's default dependency layout, this repository uses a flat layout through `nodeLinker: hoisted` in `pnpm-workspace.yaml`. The extracted VSIX must be able to resolve `playwright` and `playwright-core`, so do not package with `--no-dependencies`.
 
-After successful packaging, `xiaohongshu-fisher-0.1.0.vsix` is created in the repository root. Choose **Install from VSIX…** in the VS Code Extensions view, or use the following command to replace an older installation:
+After successful packaging, `xiaohongshu-fisher-{version}.vsix` is created in the repository root. Choose **Install from VSIX…** in the VS Code Extensions view, or use the following command to replace an older installation:
 
 ```sh
-code --install-extension xiaohongshu-fisher-0.1.0.vsix --force
+code --install-extension xiaohongshu-fisher-{version}.vsix --force
 ```
 
 Reload the VS Code window after replacing the installation. See the [extension publishing documentation](https://code.visualstudio.com/api/working-with-extensions/publishing-extension) for publishing commands and full requirements.

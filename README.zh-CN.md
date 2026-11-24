@@ -83,10 +83,10 @@ pnpm run package
 
 打包时会自动编译扩展并运行 `test:package`，在仓库外的临时目录中验证待打包的 Playwright 文件能否独立加载。由于 `vsce` 收集依赖时无法保留 pnpm 默认布局中的符号链接关系，仓库通过 `pnpm-workspace.yaml` 的 `nodeLinker: hoisted` 配置使用平铺依赖布局。VSIX 解压后必须能够正常找到 `playwright` 和 `playwright-core`，因此不要使用 `--no-dependencies` 打包。
 
-打包成功后，仓库根目录会生成 `xiaohongshu-fisher-0.1.0.vsix`。可以在 VS Code 扩展视图中选择“从 VSIX 安装…”，或使用以下命令覆盖安装旧版本：
+打包成功后，仓库根目录会生成 `xiaohongshu-fisher-{version}.vsix`。可以在 VS Code 扩展视图中选择“从 VSIX 安装…”，或使用以下命令覆盖安装旧版本：
 
 ```sh
-code --install-extension xiaohongshu-fisher-0.1.0.vsix --force
+code --install-extension xiaohongshu-fisher-{version}.vsix --force
 ```
 
 覆盖安装后，请重新加载 VS Code 窗口。发布相关命令和完整要求请参考[扩展发布文档](https://code.visualstudio.com/api/working-with-extensions/publishing-extension)。
