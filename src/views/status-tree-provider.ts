@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import type { FeedState } from '../application/content-service';
+import type { FeedKey, FeedState } from '../application/content-service';
 import type { FeedItem } from '../models/content';
 
 const COMMAND_PREFIX = 'xiaohongshu-fisher.';
@@ -28,7 +28,10 @@ export class StatusTreeProvider
 	readonly onDidChangeTreeData = this.changeEmitter.event;
 	private state: Readonly<FeedState> = { items: [], isLoading: false, isLoadingMore: false };
 
-	constructor(private readonly refreshCommand: string) {}
+	constructor(
+		private readonly feedKey: FeedKey,
+		private readonly refreshCommand: string,
+	) {}
 
 	getTreeItem(element: StatusTreeItem): vscode.TreeItem {
 		return element;
@@ -48,7 +51,11 @@ export class StatusTreeProvider
 					new StatusTreeItem(
 						vscode.l10n.t('Load More'),
 						'',
-						{ command: `${COMMAND_PREFIX}loadMore`, title: vscode.l10n.t('Load More') },
+						{
+							command: `${COMMAND_PREFIX}loadMore`,
+							title: vscode.l10n.t('Load More'),
+							arguments: [this.feedKey],
+						},
 						'loadMore',
 					),
 				);

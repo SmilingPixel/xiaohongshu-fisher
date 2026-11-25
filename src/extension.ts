@@ -75,9 +75,9 @@ export function activate(context: vscode.ExtensionContext): void {
 	const loginAssistant = new LoginAssistant(session, loginQrImageProvider, logger);
 	const reader = new NoteReader(application);
 	const providers: Record<ViewKey, StatusTreeProvider> = {
-		homeFeed: new StatusTreeProvider(`${COMMAND_PREFIX}refreshHomeFeed`),
-		exploreFeed: new StatusTreeProvider(`${COMMAND_PREFIX}refreshExploreFeed`),
-		searchResults: new StatusTreeProvider(`${COMMAND_PREFIX}searchNotes`),
+		homeFeed: new StatusTreeProvider('home', `${COMMAND_PREFIX}refreshHomeFeed`),
+		exploreFeed: new StatusTreeProvider('explore', `${COMMAND_PREFIX}refreshExploreFeed`),
+		searchResults: new StatusTreeProvider('search', `${COMMAND_PREFIX}searchNotes`),
 	};
 
 	context.subscriptions.push(
