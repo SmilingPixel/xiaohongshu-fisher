@@ -38,6 +38,11 @@
 				"icon": "$(search)"
 			},
 			{
+				"command": "xiaohongshu-fisher.refreshSearchResults",
+				"title": "%commands.refreshSearchResults%",
+				"icon": "$(refresh)"
+			},
+			{
 				"command": "xiaohongshu-fisher.loadMore",
 				"title": "%commands.loadMore%",
 				"icon": "$(more)"
@@ -50,6 +55,11 @@
 				"command": "xiaohongshu-fisher.openInBrowser",
 				"title": "%commands.openInBrowser%",
 				"icon": "$(link-external)"
+			},
+			{
+				"command": "xiaohongshu-fisher.copyNoteLink",
+				"title": "%commands.copyNoteLink%",
+				"icon": "$(copy)"
 			},
 			{
 				"command": "xiaohongshu-fisher.openLogin",
@@ -111,7 +121,12 @@
 				{
 					"command": "xiaohongshu-fisher.searchNotes",
 					"when": "view == xiaohongshuFisher.searchResults",
-					"group": "navigation"
+					"group": "navigation@1"
+				},
+				{
+					"command": "xiaohongshu-fisher.refreshSearchResults",
+					"when": "view == xiaohongshuFisher.searchResults && xiaohongshuFisher.hasSearchQuery",
+					"group": "navigation@2"
 				},
 				{
 					"command": "xiaohongshu-fisher.openLogin",
@@ -126,7 +141,29 @@
 				{
 					"command": "xiaohongshu-fisher.openLogin",
 					"when": "view == xiaohongshuFisher.searchResults",
+					"group": "navigation@3"
+				}
+			],
+			"view/item/context": [
+				{
+					"command": "xiaohongshu-fisher.openInBrowser",
+					"when": "view =~ /^xiaohongshuFisher\\./ && viewItem == note",
+					"group": "inline@1"
+				},
+				{
+					"command": "xiaohongshu-fisher.copyNoteLink",
+					"when": "view =~ /^xiaohongshuFisher\\./ && viewItem == note",
+					"group": "inline@2"
+				},
+				{
+					"command": "xiaohongshu-fisher.openInBrowser",
+					"when": "view =~ /^xiaohongshuFisher\\./ && viewItem == note",
 					"group": "navigation@1"
+				},
+				{
+					"command": "xiaohongshu-fisher.copyNoteLink",
+					"when": "view =~ /^xiaohongshuFisher\\./ && viewItem == note",
+					"group": "navigation@2"
 				}
 			]
 		},
