@@ -22,6 +22,8 @@
 	"Likes: {count}": "赞 {count}",
 	"Saves: {count}": "收藏 {count}",
 	"Comments: {count}": "评论 {count}",
+	"This is a video note. Open it in your browser to watch the video.": "这是一篇视频笔记，请在浏览器中打开观看视频。",
+	"Watch in Browser": "在浏览器中观看",
 	"Open in Browser": "在浏览器中打开",
 	"Reload": "重新读取",
 	"Reading note…": "正在读取笔记…",
