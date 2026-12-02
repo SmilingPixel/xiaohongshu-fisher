@@ -18,6 +18,15 @@ const FEED_VIEWS: Record<FeedKey, ViewKey> = {
 	explore: 'exploreFeed',
 	search: 'searchResults',
 };
+const VIEW_IDS: Record<FeedKey, string> = {
+	home: 'xiaohongshuFisher.homeFeed',
+	explore: 'xiaohongshuFisher.exploreFeed',
+	search: 'xiaohongshuFisher.searchResults',
+};
+
+function withViewProgress<T>(key: FeedKey, task: () => Promise<T>): Thenable<T> {
+	return vscode.window.withProgress({ location: { viewId: VIEW_IDS[key] } }, task);
+}
 
 function registerCommand(
 	context: vscode.ExtensionContext,
@@ -96,27 +105,36 @@ export function activate(context: vscode.ExtensionContext): void {
 		},
 	});
 	context.subscriptions.push(
-		vscode.window.createTreeView('xiaohongshuFisher.homeFeed', {
+		vscode.window.createTreeView(VIEW_IDS.home, {
 			treeDataProvider: providers.homeFeed,
 		}),
-		vscode.window.createTreeView('xiaohongshuFisher.exploreFeed', {
+		vscode.window.createTreeView(VIEW_IDS.explore, {
 			treeDataProvider: providers.exploreFeed,
 		}),
-		vscode.window.createTreeView('xiaohongshuFisher.searchResults', {
+		vscode.window.createTreeView(VIEW_IDS.search, {
 			treeDataProvider: providers.searchResults,
 		}),
 	);
+	const reportedErrors: Partial<Record<FeedKey, SourceError>> = {};
 	context.subscriptions.push(
 		application.subscribe((key, state) => {
 			providers[FEED_VIEWS[key]].setState(state);
+			if (!state.error) {
+				delete reportedErrors[key];
+				return;
+			}
+			if (state.items.length > 0 && reportedErrors[key] !== state.error) {
+				reportedErrors[key] = state.error;
+				void vscode.window.showWarningMessage(state.error.message);
+			}
 		}),
 	);
 
 	registerCommand(context, 'refreshHomeFeed', () => {
-		return application.refreshHomeFeed();
+		return withViewProgress('home', () => application.refreshHomeFeed());
 	});
 	registerCommand(context, 'refreshExploreFeed', () => {
-		return application.refreshExploreFeed();
+		return withViewProgress('explore', () => application.refreshExploreFeed());
 	});
 	registerCommand(context, 'searchNotes', async () => {
 		const query = await vscode.window.showInputBox({
@@ -130,7 +148,7 @@ export function activate(context: vscode.ExtensionContext): void {
 			void vscode.window.showWarningMessage(vscode.l10n.t('Enter a search keyword.'));
 			return;
 		}
-		return application.searchNotes(query);
+		return withViewProgress('search', () => application.searchNotes(query));
 	});
 	registerCommand(context, 'loadMore', async (...args: unknown[]) => {
 		const key = args[0] as FeedKey | undefined;
@@ -144,11 +162,9 @@ export function activate(context: vscode.ExtensionContext): void {
 				],
 				{ placeHolder: vscode.l10n.t('Select a list to load more items') },
 			));
-		if (typeof selectedView === 'string') {
-			return application.loadMore(selectedView);
-		}
-		if (selectedView) {
-			return application.loadMore(selectedView.key);
+		const targetKey = typeof selectedView === 'string' ? selectedView : selectedView?.key;
+		if (targetKey) {
+			return withViewProgress(targetKey, () => application.loadMore(targetKey));
 		}
 	});
 	registerCommand(context, 'openNote', async (value: unknown) => {
