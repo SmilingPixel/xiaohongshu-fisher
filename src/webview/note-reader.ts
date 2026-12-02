@@ -4,11 +4,12 @@ import { SourceError } from '../models/source-error';
 import type { ContentApplicationService } from '../application/content-service';
 import { escapeHtml, isReaderMessage, renderNoteDetail, renderReaderHtml } from './reader-security';
 
-/** Reuses one reader panel and ignores detail responses superseded by later selections. */
+/** Reuses one reader panel and aborts detail requests superseded by later selections or close. */
 export class NoteReader implements vscode.Disposable {
 	private panel?: vscode.WebviewPanel;
 	private item?: FeedItem;
 	private requestVersion = 0;
+	private requestController?: AbortController;
 	private readonly disposables: vscode.Disposable[] = [];
 
 	constructor(private readonly application: ContentApplicationService) {}
@@ -26,8 +27,14 @@ export class NoteReader implements vscode.Disposable {
 	}
 
 	dispose(): void {
+		this.cancelPendingRequest();
 		this.disposables.forEach((disposable) => disposable.dispose());
 		this.panel?.dispose();
+	}
+
+	private cancelPendingRequest(): void {
+		this.requestController?.abort();
+		this.requestController = undefined;
 	}
 
 	private getPanel(): vscode.WebviewPanel {
@@ -50,6 +57,7 @@ export class NoteReader implements vscode.Disposable {
 		);
 		this.disposables.push(
 			panel.onDidDispose(() => {
+				this.cancelPendingRequest();
 				this.panel = undefined;
 				this.item = undefined;
 			}),
@@ -58,7 +66,14 @@ export class NoteReader implements vscode.Disposable {
 	}
 
 	private async onMessage(value: unknown): Promise<void> {
-		if (!isReaderMessage(value) || !this.item) {
+		if (!isReaderMessage(value)) {
+			return;
+		}
+		if (value.command === 'search-topic') {
+			await vscode.commands.executeCommand('xiaohongshu-fisher.searchNotes', value.topic.trim());
+			return;
+		}
+		if (!this.item) {
 			return;
 		}
 		if (value.command === 'retry') {
@@ -74,14 +89,26 @@ export class NoteReader implements vscode.Disposable {
 		if (!panel) {
 			return;
 		}
-		// Both successful and failed requests can finish after the user opens a different note.
+		// Cancel any in-flight detail read so switching notes or closing the panel stops browser work.
+		this.cancelPendingRequest();
+		const controller = new AbortController();
+		this.requestController = controller;
 		const version = ++this.requestVersion;
 		try {
-			const detail = await this.application.getNoteDetail(item.id, {
-				noteUrl: item.noteUrl,
-				source: 'external',
-			});
-			if (this.panel !== panel || this.item?.id !== item.id || version !== this.requestVersion) {
+			const detail = await this.application.getNoteDetail(
+				item.id,
+				{
+					noteUrl: item.noteUrl,
+					source: 'external',
+				},
+				controller.signal,
+			);
+			if (
+				controller.signal.aborted ||
+				this.panel !== panel ||
+				this.item?.id !== item.id ||
+				version !== this.requestVersion
+			) {
 				return;
 			}
 			panel.title = detail.title;
@@ -91,7 +118,12 @@ export class NoteReader implements vscode.Disposable {
 				vscode.env.language,
 			);
 		} catch (error) {
-			if (this.panel !== panel || this.item?.id !== item.id || version !== this.requestVersion) {
+			if (
+				controller.signal.aborted ||
+				this.panel !== panel ||
+				this.item?.id !== item.id ||
+				version !== this.requestVersion
+			) {
 				return;
 			}
 			const message =
@@ -103,6 +135,10 @@ export class NoteReader implements vscode.Disposable {
 				`<h1>${escapeHtml(item.title)}</h1><p>${escapeHtml(message)}</p><p>${escapeHtml(vscode.l10n.t('You can continue reading on the official Xiaohongshu page.'))}</p>`,
 				vscode.env.language,
 			);
+		} finally {
+			if (this.requestController === controller) {
+				this.requestController = undefined;
+			}
 		}
 	}
 }

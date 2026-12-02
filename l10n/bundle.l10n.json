@@ -22,6 +22,8 @@
 	"Likes: {count}": "Likes: {count}",
 	"Saves: {count}": "Saves: {count}",
 	"Comments: {count}": "Comments: {count}",
+	"This is a video note. Open it in your browser to watch the video.": "This is a video note. Open it in your browser to watch the video.",
+	"Watch in Browser": "Watch in Browser",
 	"Open in Browser": "Open in Browser",
 	"Reload": "Reload",
 	"Reading note…": "Reading note…",

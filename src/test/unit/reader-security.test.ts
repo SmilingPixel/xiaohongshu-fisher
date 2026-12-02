@@ -25,15 +25,25 @@ const detail: NoteDetail = {
 test('accepts only the reader command message schema', () => {
 	assert.equal(isReaderMessage({ command: 'retry' }), true);
 	assert.equal(isReaderMessage({ command: 'open-in-browser' }), true);
+	assert.equal(isReaderMessage({ command: 'search-topic', topic: 'coffee' }), true);
+	assert.equal(isReaderMessage({ command: 'search-topic', topic: '   ' }), false);
+	assert.equal(isReaderMessage({ command: 'search-topic', topic: 'a'.repeat(201) }), false);
+	assert.equal(isReaderMessage({ command: 'search-topic', topic: 'coffee', extra: true }), false);
+	assert.equal(isReaderMessage({ command: 'search-topic' }), false);
 	assert.equal(isReaderMessage({ command: 'retry', url: 'https://attacker.example' }), false);
 	assert.equal(isReaderMessage({ command: 'execute' }), false);
 	assert.equal(isReaderMessage(null), false);
 });
 
-test('renders note fields as text and only allows trusted HTTPS image hosts', () => {
+test('renders note fields as text, clickable topics, and only allows trusted HTTPS image hosts', () => {
 	const html = renderNoteDetail(detail);
 	assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
 	assert.match(html, /safe text<br>&lt;img src=x onerror=alert\(1\)&gt;/);
+	assert.match(
+		html,
+		/<button type="button" class="topic-chip" data-command="search-topic" data-topic="topic &lt;x&gt;">#topic &lt;x&gt;<\/button>/,
+	);
+	assert.doesNotMatch(html, /class="video-notice"/);
 	assert.match(html, /https:\/\/sns-img\.xhscdn\.com\/image\.jpg/);
 	assert.doesNotMatch(html, /attacker\.example|javascript:/);
 	assert.equal(
@@ -42,6 +52,20 @@ test('renders note fields as text and only allows trusted HTTPS image hosts', ()
 	);
 	assert.equal(trustedImageUrl('https://xiaohongshu.com.attacker.example/image.jpg'), undefined);
 	assert.equal(trustedImageUrl('http://sns-img.xhscdn.com/image.jpg'), undefined);
+});
+
+test('renders a browser watch notice for video notes without autoplaying media', () => {
+	const videoNote: NoteDetail = {
+		...detail,
+		mediaType: 'video',
+		media: [{ type: 'video', coverUrl: 'https://sns-img.xhscdn.com/video-cover.jpg' }],
+	};
+	const html = renderNoteDetail(videoNote);
+	assert.match(html, /class="video-notice"/);
+	assert.match(html, /This is a video note\. Open it in your browser to watch the video\./);
+	assert.match(html, /data-command="open-in-browser">Watch in Browser<\/button>/);
+	assert.match(html, /https:\/\/sns-img\.xhscdn\.com\/video-cover\.jpg/);
+	assert.doesNotMatch(html, /<video\b/i);
 });
 
 test('uses a restrictive CSP and per-document nonces without remote scripts', () => {
