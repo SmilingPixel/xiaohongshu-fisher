@@ -11,7 +11,7 @@ Browse and read Xiaohongshu notes in VS Code. The current version provides Home,
 ## Usage
 
 1. Open **Xiaohongshu** in the Activity Bar.
-2. On first use, select **Scan to Log In** on the sidebar welcome page, or use the login icon in any view's title bar. The login page automatically fetches and displays a QR code. Scan it with the Xiaohongshu app and confirm the login; no separate image editor is needed. By default, the extension starts a dedicated headless Chromium instance in the background.
+2. On first use, select **Scan to Log In** on the sidebar welcome page, or use the login icon in any view's title bar. The login page automatically fetches and displays a QR code. Scan it with the Xiaohongshu app and confirm the login; no separate image editor is needed. The extension starts a dedicated headless Chromium instance in the background.
 3. Return to VS Code and select Refresh in the **Home** or **Explore** view's title bar. To search, run **xiaohongshu-fisher: Search Xiaohongshu Notes** from the **Search Results** view.
 4. Select a note to open the integrated reader. The reader also offers **Open in Browser**.
 
@@ -83,13 +83,21 @@ pnpm run package
 
 Packaging automatically compiles the extension and runs `test:package`, which verifies that the Playwright files selected for packaging can load independently in a temporary directory outside the repository. Because `vsce` cannot preserve symlink relationships from pnpm's default dependency layout, this repository uses a flat layout through `nodeLinker: hoisted` in `pnpm-workspace.yaml`. The extracted VSIX must be able to resolve `playwright` and `playwright-core`, so do not package with `--no-dependencies`.
 
-After successful packaging, `xiaohongshu-fisher-0.0.1.vsix` is created in the repository root. Choose **Install from VSIX…** in the VS Code Extensions view, or use the following command to replace an older installation:
+After successful packaging, `xiaohongshu-fisher-{version}.vsix` is created in the repository root. Choose **Install from VSIX…** in the VS Code Extensions view, or use the following command to replace an older installation:
 
 ```sh
-code --install-extension xiaohongshu-fisher-0.0.1.vsix --force
+code --install-extension xiaohongshu-fisher-{version}.vsix --force
 ```
 
 Reload the VS Code window after replacing the installation. See the [extension publishing documentation](https://code.visualstudio.com/api/working-with-extensions/publishing-extension) for publishing commands and full requirements.
+
+## Publishing with GitHub Actions
+
+The repository includes `.github/workflows/publish.yml` to publish the extension to the Visual Studio Marketplace using [Trusted Publishing (OIDC)](https://code.visualstudio.com/api/working-with-extensions/publishing-extension#github-actions) without storing a personal access token (PAT) in repository secrets.
+
+1. Sign in to the [Visual Studio Marketplace publisher management page](https://marketplace.visualstudio.com/manage), open the `smiling-pixel` publisher, and select **Trusted Publishing**.
+2. Create a policy with the repository owner (`SmilingPixel`), repository name (`xiaohongshu-fisher`), and workflow filename (`publish.yml`), leaving the environment field empty unless an environment is added to the job.
+3. Trigger the workflow by pushing a version tag matching `v*`, publishing a GitHub release, or running **Publish** manually from the GitHub Actions tab. The workflow installs dependencies with `pnpm`, runs `compile`, `lint`, `test:unit`, and `test:package`, and publishes with `vsce publish --oidc`.
 
 ## Troubleshooting extension activation
 
@@ -109,7 +117,7 @@ For Remote SSH and Dev Containers, install dependencies **on the remote host or 
 
 The extension supports English and Simplified Chinese and follows the VS Code display language automatically. Run **Configure Display Language** in VS Code to switch languages, then restart when prompted. Unsupported languages and missing translations fall back to English. The extension does not provide a separate language setting.
 
-Commands, settings, sidebar views, QR login controls, and reader controls are localized. Xiaohongshu notes, nicknames, and official page content remain in their original language. Diagnostic logs in the `Xiaohongshu Fisher` output channel are always in English.
+Commands, sidebar views, QR login controls, and reader controls are localized. Xiaohongshu notes, nicknames, and official page content remain in their original language. Diagnostic logs in the `Xiaohongshu Fisher` output channel are always in English.
 
 ## License
 

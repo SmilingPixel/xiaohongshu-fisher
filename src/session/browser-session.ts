@@ -1,10 +1,10 @@
 import * as l10n from '@vscode/l10n';
 import { mkdir, rm } from 'node:fs/promises';
 import path from 'node:path';
-import type { BrowserContext, CDPSession, Page, Response } from 'playwright';
+import type { BrowserContext, Page, Response } from 'playwright';
 import { chromium } from 'playwright';
 import type * as vscode from 'vscode';
-import { diagnoseBrowserStartup, type BrowserMode } from './browser-startup';
+import { diagnoseBrowserStartup } from './browser-startup';
 import { detectLoginState, isAuthenticatedUserResponse, type LoginDetection } from './login-state';
 import { LOGIN_TERMINAL_STATES, type LoginSnapshot, type LoginStatus } from './login-model';
 import { LoginQrClient, type LoginQrFailure } from './login-qr-client';
@@ -31,7 +31,6 @@ type LoginSnapshotListener = (snapshot: LoginSnapshot) => void;
 export class BrowserSession implements vscode.Disposable {
 	private context?: BrowserContext;
 	private opening?: Promise<BrowserContext>;
-	private browserMode?: BrowserMode;
 	private loginPage?: Page;
 	private qrClient?: LoginQrClient;
 	private readonly profilePath: string;
@@ -49,7 +48,6 @@ export class BrowserSession implements vscode.Disposable {
 	constructor(
 		storageUri: vscode.Uri,
 		private readonly logger?: ExtensionLogger,
-		private readonly getBrowserMode: () => BrowserMode = () => 'headless',
 	) {
 		this.profilePath = path.join(storageUri.fsPath, PROFILE_DIRECTORY);
 	}
@@ -82,9 +80,7 @@ export class BrowserSession implements vscode.Disposable {
 	}
 
 	async openPage(): Promise<Page> {
-		const page = await (await this.getContext()).newPage();
-		await this.minimizeWindow(page);
-		return page;
+		return (await this.getContext()).newPage();
 	}
 
 	async clear(): Promise<void> {
@@ -127,7 +123,6 @@ export class BrowserSession implements vscode.Disposable {
 			return this.cancelledLoginSnapshot();
 		}
 		const page = await context.newPage();
-		await this.minimizeWindow(page);
 		if (generation !== this.loginGeneration) {
 			await page.close().catch(() => undefined);
 			return this.cancelledLoginSnapshot();
@@ -220,8 +215,7 @@ export class BrowserSession implements vscode.Disposable {
 			return;
 		}
 		this.logger?.info(
-			'Official session activation responded (mode: %s, http_status: %s).',
-			this.browserMode,
+			'Official session activation responded (http_status: %s).',
 			response.status(),
 		);
 		if (response.status() >= 400) {
@@ -230,16 +224,10 @@ export class BrowserSession implements vscode.Disposable {
 					status: [401, 403, 406, 429, 461, 471].includes(response.status())
 						? 'access-restricted'
 						: 'page-error',
-					message:
-						this.browserMode === 'headless'
-							? l10n.t(
-									'Official session initialization failed (HTTP {status}). Unable to fetch a login QR code. Select window mode in the extension settings and reload the window before retrying.',
-									{ status: response.status() },
-								)
-							: l10n.t(
-									'Official session initialization failed (HTTP {status}). Unable to fetch a login QR code. Follow the official instructions and retry.',
-									{ status: response.status() },
-								),
+					message: l10n.t(
+						'Official session initialization failed (HTTP {status}). Unable to fetch a login QR code. Follow the official instructions and retry.',
+						{ status: response.status() },
+					),
 				},
 				'login-activate',
 			);
@@ -663,26 +651,19 @@ export class BrowserSession implements vscode.Disposable {
 	}
 
 	private async launchContext(): Promise<BrowserContext> {
-		const mode = this.getBrowserMode();
-		this.browserMode = mode;
-		this.logger?.info('Launching persistent Chromium browser (mode: %s).', mode);
+		this.logger?.info('Launching persistent headless Chromium browser.');
 		try {
 			await mkdir(this.profilePath, { recursive: true });
-			const userAgent = mode === 'headless' ? await this.getHeadlessUserAgent() : undefined;
-			const context = await chromium.launchPersistentContext(this.profilePath, {
-				headless: mode === 'headless',
+			const userAgent = await this.getHeadlessUserAgent();
+			return await chromium.launchPersistentContext(this.profilePath, {
+				headless: true,
 				userAgent,
 			});
-			for (const page of context.pages()) {
-				await this.minimizeWindow(page);
-			}
-			return context;
 		} catch (error) {
-			const failure = diagnoseBrowserStartup(error, mode);
+			const failure = diagnoseBrowserStartup(error);
 			this.logger?.error(
-				'Chromium launch failed (platform: %s, mode: %s, category: %s, missing_libraries: %s).',
+				'Chromium launch failed (platform: %s, category: %s, missing_libraries: %s).',
 				process.platform,
-				mode,
 				failure.category,
 				failure.missingLibraries.join(', ') || 'none',
 			);
@@ -703,35 +684,6 @@ export class BrowserSession implements vscode.Disposable {
 			return userAgent.replace('HeadlessChrome/', 'Chrome/');
 		} finally {
 			await browser.close();
-		}
-	}
-
-	/** Keep one real browser environment for login and reading; request minimization where the window manager supports it. */
-	private async minimizeWindow(page: Page): Promise<void> {
-		if (this.browserMode !== 'window') {
-			return;
-		}
-		let connection: CDPSession | undefined;
-		try {
-			connection = await page.context().newCDPSession(page);
-			const { windowId } = await connection.send('Browser.getWindowForTarget');
-			await connection.send('Browser.setWindowBounds', {
-				windowId,
-				bounds: { windowState: 'minimized' },
-			});
-			const { bounds } = await connection.send('Browser.getWindowBounds', { windowId });
-			this.logger?.debug(
-				'Browser window minimization requested (reported_state: %s).',
-				bounds.windowState,
-			);
-		} catch {
-			if (!page.isClosed()) {
-				this.logger?.debug(
-					'Browser window could not be minimized; the visible session remains available.',
-				);
-			}
-		} finally {
-			await connection?.detach().catch(() => undefined);
 		}
 	}
 

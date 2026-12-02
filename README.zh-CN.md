@@ -11,7 +11,7 @@
 ## 使用
 
 1. 在 Activity Bar 打开“小红书”。
-2. 首次使用时，点击侧栏欢迎页中的“扫码登录”，也可使用任一视图标题栏的登录图标。登录页打开后会自动获取并显示二维码，直接使用小红书 App 扫码确认，无需另开图片编辑器。扩展默认在后台启动独立的无头 Chromium。
+2. 首次使用时，点击侧栏欢迎页中的“扫码登录”，也可使用任一视图标题栏的登录图标。登录页打开后会自动获取并显示二维码，直接使用小红书 App 扫码确认，无需另开图片编辑器。扩展在后台启动独立的无头 Chromium。
 3. 返回 VS Code，在“推荐”或“发现”视图标题栏选择刷新；在“搜索结果”视图运行“xiaohongshu-fisher: 搜索小红书笔记”。
 4. 选择笔记打开内置阅读页。阅读页也提供“在浏览器中打开”入口。
 
@@ -83,13 +83,21 @@ pnpm run package
 
 打包时会自动编译扩展并运行 `test:package`，在仓库外的临时目录中验证待打包的 Playwright 文件能否独立加载。由于 `vsce` 收集依赖时无法保留 pnpm 默认布局中的符号链接关系，仓库通过 `pnpm-workspace.yaml` 的 `nodeLinker: hoisted` 配置使用平铺依赖布局。VSIX 解压后必须能够正常找到 `playwright` 和 `playwright-core`，因此不要使用 `--no-dependencies` 打包。
 
-打包成功后，仓库根目录会生成 `xiaohongshu-fisher-0.0.1.vsix`。可以在 VS Code 扩展视图中选择“从 VSIX 安装…”，或使用以下命令覆盖安装旧版本：
+打包成功后，仓库根目录会生成 `xiaohongshu-fisher-{version}.vsix`。可以在 VS Code 扩展视图中选择“从 VSIX 安装…”，或使用以下命令覆盖安装旧版本：
 
 ```sh
-code --install-extension xiaohongshu-fisher-0.0.1.vsix --force
+code --install-extension xiaohongshu-fisher-{version}.vsix --force
 ```
 
 覆盖安装后，请重新加载 VS Code 窗口。发布相关命令和完整要求请参考[扩展发布文档](https://code.visualstudio.com/api/working-with-extensions/publishing-extension)。
+
+## 使用 GitHub Actions 发布
+
+仓库包含 `.github/workflows/publish.yml`，可通过[受信任发布（Trusted Publishing / OIDC）](https://code.visualstudio.com/api/working-with-extensions/publishing-extension#github-actions)将扩展发布到 Visual Studio Marketplace，无需在仓库密钥中保存个人访问令牌（PAT）。
+
+1. 登录 [Visual Studio Marketplace 发布者管理页面](https://marketplace.visualstudio.com/manage)，打开 `smiling-pixel` 发布者并选择 **Trusted Publishing**。
+2. 创建策略，填写仓库所有者（`SmilingPixel`）、仓库名称（`xiaohongshu-fisher`）和工作流文件名（`publish.yml`）；若未为任务配置 GitHub 环境，环境字段留空。
+3. 推送匹配 `v*` 的版本标签、发布 GitHub Release，或在 GitHub Actions 页面手动运行 **Publish** 工作流即可触发发布。工作流会使用 `pnpm` 安装依赖，依次运行 `compile`、`lint`、`test:unit` 和 `test:package`，最后通过 `vsce publish --oidc` 完成发布。
 
 ## 扩展激活故障排查
 
@@ -109,7 +117,7 @@ Remote SSH、Dev Container 等场景需要在**运行扩展的远程主机或容
 
 扩展支持简体中文和英文，自动跟随 VS Code 的显示语言。使用 VS Code 的“配置显示语言 / Configure Display Language”命令切换语言，并按提示重启。其他未支持的语言及缺失翻译回退到英文；扩展不提供独立语言设置。
 
-命令、设置、侧栏、扫码登录和阅读页的操作界面参与翻译，小红书笔记、昵称及官方页面内容保留原文。输出通道 `Xiaohongshu Fisher` 的诊断日志始终使用英文。
+命令、侧栏、扫码登录和阅读页的操作界面参与翻译，小红书笔记、昵称及官方页面内容保留原文。输出通道 `Xiaohongshu Fisher` 的诊断日志始终使用英文。
 
 ## 许可证
 
