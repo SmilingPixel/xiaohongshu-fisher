@@ -12,8 +12,8 @@
 
 1. 在 Activity Bar 打开“小红书”。
 2. 首次使用时，点击侧栏欢迎页中的“扫码登录”，也可使用任一视图标题栏的登录图标。登录页打开后会自动获取并显示二维码，直接使用小红书 App 扫码确认，无需另开图片编辑器。扩展在后台启动独立的无头 Chromium。
-3. 返回 VS Code，在“推荐”或“发现”视图标题栏选择刷新；在“搜索结果”视图运行“xiaohongshu-fisher: 搜索小红书笔记”。
-4. 选择笔记打开内置阅读页。阅读页也提供“在浏览器中打开”入口。
+3. 返回 VS Code，在“推荐”或“发现”视图标题栏选择刷新；在“搜索结果”视图运行“xiaohongshu-fisher: 搜索小红书笔记”（支持从最近搜索历史中快速选择，视图标题栏会显示当前搜索词并提供“刷新当前搜索”按钮）。
+4. 选择笔记打开内置阅读页，也可通过侧栏列表项的行内按钮或右键菜单“在浏览器中打开”或“复制笔记链接”。阅读页也提供“在浏览器中打开”入口。
 
 若缺少 Playwright Chromium，运行命令面板中的“安装 Playwright Chromium”。该命令会在 VS Code 终端中通过 `npm exec` 调用扩展自带的 Playwright CLI 安装 Chromium。请先在扩展宿主上安装 Node.js 和 npm，并确保终端可以使用 `node` 和 `npm` 命令；用户无需安装 pnpm。Linux 下同时安装系统依赖，可能需要 sudo 权限。扩展不会在激活时静默下载浏览器。安装完成后重新打开登录页或刷新列表。
 
@@ -43,8 +43,11 @@
 | -------------------------------------------- | ------------------------------------------------ |
 | xiaohongshu-fisher: 刷新推荐                 | 重新读取推荐列表                                 |
 | xiaohongshu-fisher: 刷新发现                 | 重新读取发现列表                                 |
-| xiaohongshu-fisher: 搜索小红书笔记           | 输入关键词搜索                                   |
+| xiaohongshu-fisher: 搜索小红书笔记           | 输入关键词或从最近搜索历史中选择以搜索笔记       |
+| xiaohongshu-fisher: 刷新当前搜索             | 重新读取当前搜索词的结果列表                     |
 | xiaohongshu-fisher: 加载更多                 | 继续读取当前列表                                 |
+| xiaohongshu-fisher: 在浏览器中打开           | 在系统浏览器中打开选中的笔记                     |
+| xiaohongshu-fisher: 复制笔记链接             | 将选中的笔记链接复制到剪贴板                     |
 | xiaohongshu-fisher: 打开小红书扫码登录       | 在 VS Code 登录辅助页启动无头扫码流程            |
 | xiaohongshu-fisher: 刷新小红书登录二维码     | 在登录辅助页请求新的官方二维码                   |
 | xiaohongshu-fisher: 安装 Playwright Chromium | 在终端安装浏览器运行时，Linux 下同时安装系统依赖 |

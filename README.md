@@ -12,8 +12,8 @@ Browse and read Xiaohongshu notes in VS Code. The current version provides Home,
 
 1. Open **Xiaohongshu** in the Activity Bar.
 2. On first use, select **Scan to Log In** on the sidebar welcome page, or use the login icon in any view's title bar. The login page automatically fetches and displays a QR code. Scan it with the Xiaohongshu app and confirm the login; no separate image editor is needed. The extension starts a dedicated headless Chromium instance in the background.
-3. Return to VS Code and select Refresh in the **Home** or **Explore** view's title bar. To search, run **xiaohongshu-fisher: Search Xiaohongshu Notes** from the **Search Results** view.
-4. Select a note to open the integrated reader. The reader also offers **Open in Browser**.
+3. Return to VS Code and select Refresh in the **Home** or **Explore** view's title bar. To search, run **xiaohongshu-fisher: Search Xiaohongshu Notes** from the **Search Results** view (recent searches are offered in a Quick Pick, and the active keyword is shown in the view title bar alongside a Refresh button).
+4. Select a note to open the integrated reader, or use the sidebar item's inline/context actions to **Open in Browser** or **Copy Note Link**. The reader also offers **Open in Browser**.
 
 If Playwright Chromium is missing, run **Install Playwright Chromium** from the Command Palette. This command uses `npm exec` in a VS Code terminal to run the Playwright CLI bundled with the extension and install Chromium. Install Node.js and npm on the extension host first and ensure `node` and `npm` are available in the terminal. pnpm is not required for users. On Linux, the command also installs system dependencies and may require sudo privileges. The extension does not silently download a browser during activation. After installation, reopen the login page or refresh a list.
 
@@ -43,8 +43,11 @@ When using Remote SSH or a container, check the network used by the remote host 
 | ----------------------------------------------------- | --------------------------------------------------------------------------------- |
 | xiaohongshu-fisher: Refresh Home                      | Reload the Home feed                                                              |
 | xiaohongshu-fisher: Refresh Explore                   | Reload the Explore feed                                                           |
-| xiaohongshu-fisher: Search Xiaohongshu Notes          | Enter keywords to search for notes                                                |
+| xiaohongshu-fisher: Search Xiaohongshu Notes          | Enter keywords or pick a recent query to search for notes                         |
+| xiaohongshu-fisher: Refresh Search Results            | Reload results for the active search keyword                                      |
 | xiaohongshu-fisher: Load More                         | Fetch more items for the current list                                             |
+| xiaohongshu-fisher: Open in Browser                   | Open the selected note in the system browser                                      |
+| xiaohongshu-fisher: Copy Note Link                    | Copy the selected note's link to the clipboard                                    |
 | xiaohongshu-fisher: Open Xiaohongshu QR Login         | Start headless QR login in the VS Code login assistant                            |
 | xiaohongshu-fisher: Refresh Xiaohongshu Login QR Code | Request a new official QR code in the login assistant                             |
 | xiaohongshu-fisher: Install Playwright Chromium       | Install the browser runtime in a terminal, including system dependencies on Linux |
