@@ -1,15 +1,8 @@
 import * as l10n from '@vscode/l10n';
 import { SourceError } from '../models/source-error';
 
-export type BrowserMode = 'window' | 'headless';
 type BrowserStartupCategory =
-	| 'runtime-missing'
-	| 'dependencies'
-	| 'display-unavailable'
-	| 'sandbox'
-	| 'profile-in-use'
-	| 'permissions'
-	| 'unknown';
+	'runtime-missing' | 'dependencies' | 'sandbox' | 'profile-in-use' | 'permissions' | 'unknown';
 
 export interface BrowserStartupFailure {
 	readonly category: BrowserStartupCategory;
@@ -18,10 +11,7 @@ export interface BrowserStartupFailure {
 }
 
 /** Converts Playwright launch failures into actionable messages and safe diagnostic metadata. */
-export function diagnoseBrowserStartup(
-	error: unknown,
-	mode: BrowserMode = 'headless',
-): BrowserStartupFailure {
+export function diagnoseBrowserStartup(error: unknown): BrowserStartupFailure {
 	// Raw browser logs contain launch arguments and profile paths. Inspect them locally,
 	// but expose only known categories and library basenames to logs and views.
 	// eslint-disable-next-line no-control-regex -- Strip actual ANSI escape sequences from Chromium stderr.
@@ -31,25 +21,11 @@ export function diagnoseBrowserStartup(
 		'Check the Xiaohongshu Fisher startup diagnostics in Output and the browser troubleshooting instructions in the README.',
 	);
 	const missingLibraries = new Set<string>();
-	const browserName = mode === 'headless' ? l10n.t('headless Chromium') : 'Chromium';
 
 	if (/Executable doesn't exist/i.test(reason)) {
 		category = 'runtime-missing';
 		detail = l10n.t(
-			'The {browser} runtime is missing. Run “Install Playwright Chromium” and retry. If already installed, reload the VS Code window.',
-			{
-				browser:
-					mode === 'headless' ? l10n.t('headless Playwright Chromium') : 'Playwright Chromium',
-			},
-		);
-	} else if (
-		/Missing X server|\$DISPLAY|cannot open display|Failed to connect to Wayland display|Failed to initialize Wayland/i.test(
-			reason,
-		)
-	) {
-		category = 'display-unavailable';
-		detail = l10n.t(
-			'Window mode requires a graphical desktop. Run the extension on a host with a graphical desktop, or select headless mode in the extension settings. The platform may reject headless sessions.',
+			'The headless Playwright Chromium runtime is missing. Run “Install Playwright Chromium” and retry. If already installed, reload the VS Code window.',
 		);
 	} else if (
 		/Host system is missing dependencies|Missing libraries:|error while loading shared libraries:/i.test(
@@ -118,7 +94,7 @@ export function diagnoseBrowserStartup(
 		missingLibraries: [...missingLibraries].slice(0, 20),
 		error: new SourceError(
 			code,
-			l10n.t('Unable to start {browser}. {detail}', { browser: browserName, detail }),
+			l10n.t('Unable to start headless Chromium. {detail}', { detail }),
 			false,
 		),
 	};

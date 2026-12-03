@@ -1,6 +1,24 @@
 # Changelog / 更新日志
 
-## [0.1.0] - Unreleased / 未发布
+## [0.1.1]
+
+### 新增
+
+- GitHub Actions 受信任发布（Trusted Publishing / OIDC）工作流与发布说明。
+
+### 变更
+
+- 移除旧版窗口浏览器模式的代码、扩展设置与相关文案，仅保留无头 Chromium 模式。
+
+### Added
+
+- GitHub Actions workflow and documentation for Visual Studio Marketplace Trusted Publishing (OIDC).
+
+### Changed
+
+- Removed legacy windowed browser mode code, extension settings, and related localization strings, keeping headless Chromium mode only.
+
+## [0.1.0]
 
 ### 新增
 
