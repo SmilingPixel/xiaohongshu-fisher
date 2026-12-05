@@ -9,9 +9,11 @@ import { XiaohongshuPageSource } from './sources/xiaohongshu-page-source';
 import { LoginAssistant } from './webview/login-assistant';
 import { NoteReader } from './webview/note-reader';
 import { ExtensionLogger } from './logging';
+import { SearchHistory } from './views/search-history';
 import { StatusTreeProvider } from './views/status-tree-provider';
 
 const COMMAND_PREFIX = 'xiaohongshu-fisher.';
+const HAS_SEARCH_QUERY_CONTEXT = 'xiaohongshuFisher.hasSearchQuery';
 type ViewKey = 'homeFeed' | 'exploreFeed' | 'searchResults';
 const FEED_VIEWS: Record<FeedKey, ViewKey> = {
 	home: 'homeFeed',
@@ -23,6 +25,11 @@ const VIEW_IDS: Record<FeedKey, string> = {
 	explore: 'xiaohongshuFisher.exploreFeed',
 	search: 'xiaohongshuFisher.searchResults',
 };
+
+interface SearchQuickPickItem extends vscode.QuickPickItem {
+	action: 'new' | 'history' | 'clear';
+	query?: string;
+}
 
 function withViewProgress<T>(key: FeedKey, task: () => Promise<T>): Thenable<T> {
 	return vscode.window.withProgress({ location: { viewId: VIEW_IDS[key] } }, task);
@@ -38,13 +45,42 @@ function registerCommand(
 	);
 }
 
+function unwrapNoteCandidate(value: unknown): unknown {
+	if (typeof value === 'object' && value !== null && 'note' in value) {
+		return value.note;
+	}
+	return value;
+}
+
+function extractFeedItem(value: unknown): FeedItem | undefined {
+	const unwrapped = unwrapNoteCandidate(value);
+	if (
+		typeof unwrapped === 'object' &&
+		unwrapped !== null &&
+		'id' in unwrapped &&
+		'title' in unwrapped &&
+		'noteUrl' in unwrapped
+	) {
+		const candidate = unwrapped as Partial<FeedItem>;
+		if (
+			typeof candidate.id === 'string' &&
+			typeof candidate.title === 'string' &&
+			typeof candidate.noteUrl === 'string' &&
+			candidate.noteUrl.length < 4096
+		) {
+			return candidate as FeedItem;
+		}
+	}
+	return undefined;
+}
+
 function getTrustedNoteUrl(
 	value: unknown,
 	resolveNoteUrl: (id: string) => string,
 ): vscode.Uri | undefined {
-	let candidate: unknown = value;
-	if (typeof value === 'object' && value !== null && 'noteUrl' in value) {
-		candidate = value.noteUrl;
+	let candidate: unknown = unwrapNoteCandidate(value);
+	if (typeof candidate === 'object' && candidate !== null && 'noteUrl' in candidate) {
+		candidate = candidate.noteUrl;
 	}
 	if (typeof candidate !== 'string') {
 		return undefined;
@@ -71,6 +107,108 @@ function getTrustedNoteUrl(
 	}
 }
 
+async function promptSearchQuery(
+	history: SearchHistory,
+	currentQuery?: string,
+): Promise<string | undefined> {
+	if (history.getAll().length === 0) {
+		return vscode.window.showInputBox({
+			prompt: vscode.l10n.t('Search Xiaohongshu notes'),
+			value: currentQuery,
+			ignoreFocusOut: true,
+		});
+	}
+
+	return new Promise<string | undefined>((resolve) => {
+		const quickPick = vscode.window.createQuickPick<SearchQuickPickItem>();
+		quickPick.placeholder = vscode.l10n.t('Search Xiaohongshu notes or select a recent search');
+		quickPick.ignoreFocusOut = true;
+		quickPick.matchOnDescription = false;
+
+		const removeButton: vscode.QuickInputButton = {
+			iconPath: new vscode.ThemeIcon('trash'),
+			tooltip: vscode.l10n.t('Remove from search history'),
+		};
+
+		const buildItems = (rawValue: string): SearchQuickPickItem[] => {
+			const entries = history.getAll();
+			const trimmed = rawValue.trim();
+			const items: SearchQuickPickItem[] = [];
+			if (trimmed && !entries.includes(trimmed)) {
+				items.push({
+					label: `$(search) ${trimmed}`,
+					description: vscode.l10n.t('Search'),
+					alwaysShow: true,
+					action: 'new',
+					query: trimmed,
+				});
+			}
+			for (const entry of entries) {
+				items.push({
+					label: `$(history) ${entry}`,
+					buttons: [removeButton],
+					action: 'history',
+					query: entry,
+				});
+			}
+			if (entries.length > 0) {
+				items.push({
+					label: '',
+					kind: vscode.QuickPickItemKind.Separator,
+					action: 'clear',
+				});
+				items.push({
+					label: `$(clear-all) ${vscode.l10n.t('Clear Search History')}`,
+					alwaysShow: true,
+					action: 'clear',
+				});
+			}
+			return items;
+		};
+
+		let settled = false;
+		const finish = (value: string | undefined): void => {
+			if (!settled) {
+				settled = true;
+				resolve(value);
+			}
+		};
+
+		const disposables: vscode.Disposable[] = [
+			quickPick.onDidChangeValue((value) => {
+				quickPick.items = buildItems(value);
+			}),
+			quickPick.onDidTriggerItemButton(async (event) => {
+				if (event.item.action === 'history' && event.item.query) {
+					await history.remove(event.item.query);
+					quickPick.items = buildItems(quickPick.value);
+				}
+			}),
+			quickPick.onDidAccept(async () => {
+				const selected = quickPick.selectedItems[0];
+				if (selected?.action === 'clear') {
+					await history.clear();
+					quickPick.items = buildItems(quickPick.value);
+					return;
+				}
+				const chosen = selected?.query ?? quickPick.value;
+				finish(chosen);
+				quickPick.hide();
+			}),
+			quickPick.onDidHide(() => {
+				finish(undefined);
+				for (const disposable of disposables) {
+					disposable.dispose();
+				}
+				quickPick.dispose();
+			}),
+		];
+
+		quickPick.items = buildItems('');
+		quickPick.show();
+	});
+}
+
 /** Wires services and views; browser startup remains deferred until a user command needs it. */
 export function activate(context: vscode.ExtensionContext): void {
 	if (vscode.l10n.bundle) {
@@ -83,6 +221,7 @@ export function activate(context: vscode.ExtensionContext): void {
 	const loginQrImageProvider = new LoginQrImageProvider();
 	const loginAssistant = new LoginAssistant(session, loginQrImageProvider, logger);
 	const reader = new NoteReader(application);
+	const searchHistory = new SearchHistory(context.globalState);
 	const providers: Record<ViewKey, StatusTreeProvider> = {
 		homeFeed: new StatusTreeProvider('home', `${COMMAND_PREFIX}refreshHomeFeed`),
 		exploreFeed: new StatusTreeProvider('explore', `${COMMAND_PREFIX}refreshExploreFeed`),
@@ -104,6 +243,9 @@ export function activate(context: vscode.ExtensionContext): void {
 			void source.dispose();
 		},
 	});
+	const searchTreeView = vscode.window.createTreeView(VIEW_IDS.search, {
+		treeDataProvider: providers.searchResults,
+	});
 	context.subscriptions.push(
 		vscode.window.createTreeView(VIEW_IDS.home, {
 			treeDataProvider: providers.homeFeed,
@@ -111,14 +253,21 @@ export function activate(context: vscode.ExtensionContext): void {
 		vscode.window.createTreeView(VIEW_IDS.explore, {
 			treeDataProvider: providers.exploreFeed,
 		}),
-		vscode.window.createTreeView(VIEW_IDS.search, {
-			treeDataProvider: providers.searchResults,
-		}),
+		searchTreeView,
 	);
+	void vscode.commands.executeCommand('setContext', HAS_SEARCH_QUERY_CONTEXT, false);
 	const reportedErrors: Partial<Record<FeedKey, SourceError>> = {};
 	context.subscriptions.push(
 		application.subscribe((key, state) => {
 			providers[FEED_VIEWS[key]].setState(state);
+			if (key === 'search') {
+				searchTreeView.description = state.query;
+				void vscode.commands.executeCommand(
+					'setContext',
+					HAS_SEARCH_QUERY_CONTEXT,
+					Boolean(state.query),
+				);
+			}
 			if (!state.error) {
 				delete reportedErrors[key];
 				return;
@@ -137,18 +286,24 @@ export function activate(context: vscode.ExtensionContext): void {
 		return withViewProgress('explore', () => application.refreshExploreFeed());
 	});
 	registerCommand(context, 'searchNotes', async () => {
-		const query = await vscode.window.showInputBox({
-			prompt: vscode.l10n.t('Search Xiaohongshu notes'),
-			ignoreFocusOut: true,
-		});
+		const query = await promptSearchQuery(searchHistory, application.getState('search').query);
 		if (query === undefined) {
 			return;
 		}
-		if (!query.trim()) {
+		const trimmed = query.trim();
+		if (!trimmed) {
 			void vscode.window.showWarningMessage(vscode.l10n.t('Enter a search keyword.'));
 			return;
 		}
-		return withViewProgress('search', () => application.searchNotes(query));
+		await searchHistory.record(trimmed);
+		return withViewProgress('search', () => application.searchNotes(trimmed));
+	});
+	registerCommand(context, 'refreshSearchResults', async () => {
+		if (!application.getState('search').query) {
+			await vscode.commands.executeCommand(`${COMMAND_PREFIX}searchNotes`);
+			return;
+		}
+		return withViewProgress('search', () => application.refreshSearchResults());
 	});
 	registerCommand(context, 'loadMore', async (...args: unknown[]) => {
 		const key = args[0] as FeedKey | undefined;
@@ -168,23 +323,10 @@ export function activate(context: vscode.ExtensionContext): void {
 		}
 	});
 	registerCommand(context, 'openNote', async (value: unknown) => {
-		if (
-			typeof value === 'object' &&
-			value !== null &&
-			'id' in value &&
-			'title' in value &&
-			'noteUrl' in value
-		) {
-			const candidate = value as Partial<FeedItem>;
-			if (
-				typeof candidate.id === 'string' &&
-				typeof candidate.title === 'string' &&
-				typeof candidate.noteUrl === 'string' &&
-				candidate.noteUrl.length < 4096
-			) {
-				await reader.open(candidate as FeedItem);
-				return;
-			}
+		const item = extractFeedItem(value);
+		if (item) {
+			await reader.open(item);
+			return;
 		}
 		void vscode.window.showWarningMessage(
 			vscode.l10n.t('No Xiaohongshu note is available to read.'),
@@ -198,6 +340,17 @@ export function activate(context: vscode.ExtensionContext): void {
 		}
 		void vscode.window.showWarningMessage(
 			vscode.l10n.t('No Xiaohongshu note link is available to open.'),
+		);
+	});
+	registerCommand(context, 'copyNoteLink', async (value: unknown) => {
+		const uri = getTrustedNoteUrl(value, (id) => application.getNoteUrl(id));
+		if (uri) {
+			await vscode.env.clipboard.writeText(uri.toString(true));
+			void vscode.window.showInformationMessage(vscode.l10n.t('Note link copied to clipboard.'));
+			return;
+		}
+		void vscode.window.showWarningMessage(
+			vscode.l10n.t('No Xiaohongshu note link is available to copy.'),
 		);
 	});
 	registerCommand(context, 'openLogin', async () => {

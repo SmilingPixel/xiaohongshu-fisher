@@ -88,6 +88,18 @@ export class ContentApplicationService {
 		);
 	}
 
+	refreshSearchResults(): Promise<void> {
+		const query = this.states.search.query;
+		if (!query) {
+			return Promise.reject(
+				new SourceError('invalid-query', l10n.t('Enter a search keyword.'), false),
+			);
+		}
+		return this.loadFirst('search', (cursor, signal) =>
+			this.source.searchNotes(query, cursor, signal),
+		);
+	}
+
 	loadMore(key: FeedKey): Promise<void> {
 		const state = this.states[key];
 		if (state.isLoading || state.isLoadingMore || !state.nextCursor || this.requests.has(key)) {

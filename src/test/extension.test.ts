@@ -7,9 +7,11 @@ const commandIds = [
 	'xiaohongshu-fisher.refreshHomeFeed',
 	'xiaohongshu-fisher.refreshExploreFeed',
 	'xiaohongshu-fisher.searchNotes',
+	'xiaohongshu-fisher.refreshSearchResults',
 	'xiaohongshu-fisher.loadMore',
 	'xiaohongshu-fisher.openNote',
 	'xiaohongshu-fisher.openInBrowser',
+	'xiaohongshu-fisher.copyNoteLink',
 	'xiaohongshu-fisher.openLogin',
 	'xiaohongshu-fisher.refreshLoginQr',
 	'xiaohongshu-fisher.installBrowserRuntime',
@@ -46,7 +48,31 @@ suite('Extension Test Suite', () => {
 		);
 	});
 
-	test('resolves host-only access parameters for browser commands without opening a browser', async () => {
+	test('contributes note item inline and context actions', () => {
+		const itemMenus = extension.packageJSON.contributes.menus['view/item/context'] as Array<{
+			command: string;
+			group: string;
+			when: string;
+		}>;
+		assert.ok(
+			itemMenus.some(
+				(entry) =>
+					entry.command === 'xiaohongshu-fisher.openInBrowser' &&
+					entry.group.startsWith('inline') &&
+					entry.when.includes('viewItem == note'),
+			),
+		);
+		assert.ok(
+			itemMenus.some(
+				(entry) =>
+					entry.command === 'xiaohongshu-fisher.copyNoteLink' &&
+					entry.group.startsWith('inline') &&
+					entry.when.includes('viewItem == note'),
+			),
+		);
+	});
+
+	test('resolves host-only access parameters for browser and clipboard commands without opening a browser', async () => {
 		await extension.activate();
 		const noteUrl = 'https://www.xiaohongshu.com/explore/fixture-note';
 		const resolvedUrl = `${noteUrl}?xsec_token=fixture-token&xsec_source=pc_feed`;
@@ -59,15 +85,29 @@ suite('Extension Test Suite', () => {
 			opened.push(uri.toString(true));
 			return true;
 		});
+		const copied: string[] = [];
+		const clipboard = mock.method(vscode.env.clipboard, 'writeText', async (text: string) => {
+			copied.push(text);
+		});
 		try {
-			const command = 'xiaohongshu-fisher.openInBrowser';
-			await vscode.commands.executeCommand(command, { id: 'fixture-note', noteUrl });
-			await vscode.commands.executeCommand(command, noteUrl);
+			const openCommand = 'xiaohongshu-fisher.openInBrowser';
+			await vscode.commands.executeCommand(openCommand, { id: 'fixture-note', noteUrl });
+			await vscode.commands.executeCommand(openCommand, {
+				note: { id: 'fixture-note', noteUrl },
+			});
+			await vscode.commands.executeCommand(openCommand, noteUrl);
 			const suppliedUrl = `${noteUrl}?xsec_token=supplied-fixture&xsec_source=pc_search`;
-			await vscode.commands.executeCommand(command, suppliedUrl);
-			assert.deepStrictEqual(opened, [resolvedUrl, resolvedUrl, suppliedUrl]);
-			assert.strictEqual(resolver.mock.callCount(), 2);
+			await vscode.commands.executeCommand(openCommand, suppliedUrl);
+			assert.deepStrictEqual(opened, [resolvedUrl, resolvedUrl, resolvedUrl, suppliedUrl]);
+
+			const copyCommand = 'xiaohongshu-fisher.copyNoteLink';
+			await vscode.commands.executeCommand(copyCommand, {
+				note: { id: 'fixture-note', noteUrl },
+			});
+			assert.deepStrictEqual(copied, [resolvedUrl]);
+			assert.strictEqual(resolver.mock.callCount(), 4);
 		} finally {
+			clipboard.mock.restore();
 			opener.mock.restore();
 			resolver.mock.restore();
 		}

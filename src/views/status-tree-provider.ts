@@ -2,20 +2,25 @@ import * as vscode from 'vscode';
 import type { FeedKey, FeedState } from '../application/content-service';
 import type { FeedItem } from '../models/content';
 import type { SourceError } from '../models/source-error';
+import { formatNoteDescription, formatNoteTooltip, getMediaTypeIconId } from './note-item-format';
 
 const COMMAND_PREFIX = 'xiaohongshu-fisher.';
 
 export class StatusTreeItem extends vscode.TreeItem {
+	readonly note?: FeedItem;
+
 	constructor(
 		label: string,
 		description: string,
 		command?: vscode.Command,
 		contextValue = 'status',
+		note?: FeedItem,
 	) {
 		super(label, vscode.TreeItemCollapsibleState.None);
 		this.description = description;
 		this.contextValue = contextValue;
 		this.command = command;
+		this.note = note;
 	}
 }
 
@@ -115,11 +120,15 @@ export class StatusTreeProvider
 	}
 
 	private createErrorItem(error: SourceError): StatusTreeItem {
+		const retryCommand =
+			this.feedKey === 'search' && this.state.query
+				? `${COMMAND_PREFIX}refreshSearchResults`
+				: this.refreshCommand;
 		const item = new StatusTreeItem(
 			error.message,
 			vscode.l10n.t('Retry to reload'),
 			{
-				command: this.refreshCommand,
+				command: retryCommand,
 				title: vscode.l10n.t('Retry'),
 			},
 			'error',
@@ -130,20 +139,20 @@ export class StatusTreeProvider
 	}
 
 	private toTreeItem(item: FeedItem): StatusTreeItem {
-		const metadata = [item.author?.name, item.mediaType === 'unknown' ? undefined : item.mediaType]
-			.filter(Boolean)
-			.join(' · ');
+		const language = vscode.env.language;
 		const treeItem = new StatusTreeItem(
 			item.title,
-			metadata,
+			formatNoteDescription(item, language),
 			{
 				command: `${COMMAND_PREFIX}openNote`,
 				title: vscode.l10n.t('Open Note'),
 				arguments: [item],
 			},
 			'note',
+			item,
 		);
-		treeItem.tooltip = item.excerpt ?? item.title;
+		treeItem.iconPath = new vscode.ThemeIcon(getMediaTypeIconId(item.mediaType));
+		treeItem.tooltip = formatNoteTooltip(item, language);
 		return treeItem;
 	}
 }

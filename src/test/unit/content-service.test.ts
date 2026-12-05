@@ -106,3 +106,41 @@ test('ignores a cancelled search response after a newer query starts', async () 
 	);
 	assert.equal(service.getState('search').query, 'new');
 });
+
+test('refreshes the active search query and keeps existing items on failure', async () => {
+	let fail = false;
+	let callCount = 0;
+	const source = makeSource({
+		searchNotes: async (query: string) => {
+			callCount += 1;
+			assert.equal(query, '阅读');
+			if (fail) {
+				throw new SourceError('network', 'Network unavailable', true);
+			}
+			return { items: [item(`result-${callCount}`)] };
+		},
+	});
+	const service = new ContentApplicationService(source);
+
+	await assert.rejects(service.refreshSearchResults(), { code: 'invalid-query' });
+
+	await service.searchNotes('阅读');
+	assert.deepStrictEqual(
+		service.getState('search').items.map((note) => note.id),
+		['result-1'],
+	);
+
+	await service.refreshSearchResults();
+	assert.deepStrictEqual(
+		service.getState('search').items.map((note) => note.id),
+		['result-2'],
+	);
+
+	fail = true;
+	await service.refreshSearchResults();
+	assert.deepStrictEqual(
+		service.getState('search').items.map((note) => note.id),
+		['result-2'],
+	);
+	assert.equal(service.getState('search').error?.code, 'network');
+});
