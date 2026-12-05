@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import type { FeedKey, FeedState } from '../application/content-service';
 import type { FeedItem } from '../models/content';
+import type { SourceError } from '../models/source-error';
 
 const COMMAND_PREFIX = 'xiaohongshu-fisher.';
 
@@ -42,6 +43,8 @@ export class StatusTreeProvider
 			const items = this.state.items.map((item) => this.toTreeItem(item));
 			if (this.state.error?.code === 'unauthenticated') {
 				items.unshift(this.createLoginItem());
+			} else if (this.state.error) {
+				items.unshift(this.createErrorItem(this.state.error));
 			}
 			if (this.state.isLoadingMore) {
 				items.push(new StatusTreeItem(vscode.l10n.t('Loading the next page…'), '', undefined));
@@ -69,12 +72,7 @@ export class StatusTreeProvider
 			return [this.createLoginItem()];
 		}
 		if (this.state.error) {
-			return [
-				new StatusTreeItem(this.state.error.message, vscode.l10n.t('Retry to reload'), {
-					command: this.refreshCommand,
-					title: vscode.l10n.t('Retry'),
-				}),
-			];
+			return [this.createErrorItem(this.state.error)];
 		}
 		// An untouched view delegates onboarding to its contributed welcome content.
 		if (this.state.lastUpdatedAt === undefined && this.state.query === undefined) {
@@ -113,6 +111,21 @@ export class StatusTreeProvider
 			'login',
 		);
 		item.iconPath = new vscode.ThemeIcon('sign-in');
+		return item;
+	}
+
+	private createErrorItem(error: SourceError): StatusTreeItem {
+		const item = new StatusTreeItem(
+			error.message,
+			vscode.l10n.t('Retry to reload'),
+			{
+				command: this.refreshCommand,
+				title: vscode.l10n.t('Retry'),
+			},
+			'error',
+		);
+		item.iconPath = new vscode.ThemeIcon('warning');
+		item.tooltip = error.message;
 		return item;
 	}
 
