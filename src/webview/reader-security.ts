@@ -5,19 +5,36 @@ import { IMAGE_HOSTS, trustedImageUrl } from '../models/image-url';
 
 export { trustedImageUrl } from '../models/image-url';
 
-export type ReaderMessage = { command: 'retry' } | { command: 'open-in-browser' };
+export type ReaderMessage =
+	| { command: 'retry' }
+	| { command: 'open-in-browser' }
+	| { command: 'search-topic'; topic: string };
+
+const MAX_TOPIC_LENGTH = 200;
 
 export function isReaderMessage(value: unknown): value is ReaderMessage {
 	if (typeof value !== 'object' || value === null || !('command' in value)) {
 		return false;
 	}
-	const message = value as { command?: unknown };
+	const message = value as { command?: unknown; topic?: unknown };
 	const keys = Object.keys(message);
-	return (
+	if (
 		keys.length === 1 &&
 		keys[0] === 'command' &&
 		(message.command === 'retry' || message.command === 'open-in-browser')
-	);
+	) {
+		return true;
+	}
+	if (
+		keys.length === 2 &&
+		'topic' in message &&
+		message.command === 'search-topic' &&
+		typeof message.topic === 'string'
+	) {
+		const trimmed = message.topic.trim();
+		return trimmed.length > 0 && trimmed.length <= MAX_TOPIC_LENGTH;
+	}
+	return false;
 }
 
 export function escapeHtml(value: string): string {
@@ -74,8 +91,20 @@ export function renderNoteDetail(detail: NoteDetail, language = 'en'): string {
 	const author = detail.author?.name
 		? `<p class="author">${escapeHtml(detail.author.name)}</p>`
 		: '';
-	const topics = detail.topics.length
-		? `<p class="topics">${detail.topics.map((topic) => `#${escapeHtml(topic)}`).join('　')}</p>`
+	const topicButtons = detail.topics
+		.map((topic) => topic.trim())
+		.filter((topic) => topic.length > 0 && topic.length <= MAX_TOPIC_LENGTH)
+		.map(
+			(topic) =>
+				`<button type="button" class="topic-chip" data-command="search-topic" data-topic="${escapeHtml(topic)}">#${escapeHtml(topic)}</button>`,
+		);
+	const topics = topicButtons.length ? `<div class="topics">${topicButtons.join('')}</div>` : '';
+	const isVideoNote =
+		detail.mediaType === 'video' ||
+		detail.mediaType === 'mixed' ||
+		detail.media.some((item) => item.type === 'video');
+	const videoNotice = isVideoNote
+		? `<div class="video-notice"><p>${escapeHtml(l10n.t('This is a video note. Open it in your browser to watch the video.'))}</p><button type="button" data-command="open-in-browser">${escapeHtml(l10n.t('Watch in Browser'))}</button></div>`
 		: '';
 	const stats = formatStats(detail, language);
 	let publishedAt = detail.publishedAt;
@@ -92,6 +121,7 @@ export function renderNoteDetail(detail: NoteDetail, language = 'en'): string {
 		${stats ? `<p class="muted">${stats}</p>` : ''}
 		<div class="body">${escapeHtml(detail.body).replace(/\r?\n/g, '<br>')}</div>
 		${topics}
+		${videoNotice}
 		<div class="media">${renderMedia(detail)}</div>
 	</article>`;
 }
@@ -144,7 +174,38 @@ export function renderReaderHtml(title: string, content: string, language = 'en'
 						overflow-wrap: anywhere;
 					}
 					.topics {
+						display: flex;
+						flex-wrap: wrap;
+						gap: 8px;
+						margin: 12px 0 16px;
+					}
+					.topic-chip {
 						color: var(--vscode-textLink-foreground);
+						background: var(--vscode-textBlockQuote-background);
+						border: 1px solid var(--vscode-widget-border, transparent);
+						border-radius: 12px;
+						padding: 2px 10px;
+						font-size: 12px;
+						line-height: 1.6;
+					}
+					.topic-chip:hover {
+						background: var(--vscode-list-hoverBackground);
+					}
+					.video-notice {
+						display: flex;
+						flex-wrap: wrap;
+						align-items: center;
+						justify-content: space-between;
+						gap: 12px;
+						margin: 12px 0 16px;
+						padding: 10px 14px;
+						background: var(--vscode-textBlockQuote-background);
+						border-left: 3px solid var(--vscode-textBlockQuote-border);
+						border-radius: 2px;
+					}
+					.video-notice p {
+						margin: 0;
+						font-size: 13px;
 					}
 					.media {
 						display: grid;
@@ -184,9 +245,17 @@ export function renderReaderHtml(title: string, content: string, language = 'en'
 				<script nonce="${scriptNonce}">
 					const vscode = acquireVsCodeApi();
 					document.querySelectorAll('button[data-command]').forEach((button) => {
-						button.addEventListener('click', () =>
-							vscode.postMessage({ command: button.dataset.command }),
-						);
+						button.addEventListener('click', () => {
+							const command = button.dataset.command;
+							if (command === 'search-topic') {
+								const topic = button.dataset.topic;
+								if (topic) {
+									vscode.postMessage({ command, topic });
+								}
+								return;
+							}
+							vscode.postMessage({ command });
+						});
 					});
 				</script>
 			</body>

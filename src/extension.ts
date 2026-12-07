@@ -285,8 +285,11 @@ export function activate(context: vscode.ExtensionContext): void {
 	registerCommand(context, 'refreshExploreFeed', () => {
 		return withViewProgress('explore', () => application.refreshExploreFeed());
 	});
-	registerCommand(context, 'searchNotes', async () => {
-		const query = await promptSearchQuery(searchHistory, application.getState('search').query);
+	registerCommand(context, 'searchNotes', async (initialQuery?: unknown) => {
+		const query =
+			typeof initialQuery === 'string'
+				? initialQuery
+				: await promptSearchQuery(searchHistory, application.getState('search').query);
 		if (query === undefined) {
 			return;
 		}
@@ -296,6 +299,9 @@ export function activate(context: vscode.ExtensionContext): void {
 			return;
 		}
 		await searchHistory.record(trimmed);
+		void Promise.resolve(vscode.commands.executeCommand(`${VIEW_IDS.search}.focus`)).catch(
+			() => undefined,
+		);
 		return withViewProgress('search', () => application.searchNotes(trimmed));
 	});
 	registerCommand(context, 'refreshSearchResults', async () => {
