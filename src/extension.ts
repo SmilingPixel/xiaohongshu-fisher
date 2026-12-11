@@ -31,6 +31,11 @@ interface SearchQuickPickItem extends vscode.QuickPickItem {
 	query?: string;
 }
 
+export const hostActions = {
+	openExternal: (uri: vscode.Uri): Thenable<boolean> => vscode.env.openExternal(uri),
+	writeClipboardText: (text: string): Thenable<void> => vscode.env.clipboard.writeText(text),
+};
+
 function withViewProgress<T>(key: FeedKey, task: () => Promise<T>): Thenable<T> {
 	return vscode.window.withProgress({ location: { viewId: VIEW_IDS[key] } }, task);
 }
@@ -341,7 +346,7 @@ export function activate(context: vscode.ExtensionContext): void {
 	registerCommand(context, 'openInBrowser', async (value: unknown) => {
 		const uri = getTrustedNoteUrl(value, (id) => application.getNoteUrl(id));
 		if (uri) {
-			await vscode.env.openExternal(uri);
+			await hostActions.openExternal(uri);
 			return;
 		}
 		void vscode.window.showWarningMessage(
@@ -351,7 +356,7 @@ export function activate(context: vscode.ExtensionContext): void {
 	registerCommand(context, 'copyNoteLink', async (value: unknown) => {
 		const uri = getTrustedNoteUrl(value, (id) => application.getNoteUrl(id));
 		if (uri) {
-			await vscode.env.clipboard.writeText(uri.toString(true));
+			await hostActions.writeClipboardText(uri.toString(true));
 			void vscode.window.showInformationMessage(vscode.l10n.t('Note link copied to clipboard.'));
 			return;
 		}

@@ -1,6 +1,7 @@
 import * as assert from 'assert';
 import * as vscode from 'vscode';
 import { mock } from 'node:test';
+import { hostActions } from '../extension';
 import { XiaohongshuPageSource } from '../sources/xiaohongshu-page-source';
 
 const commandIds = [
@@ -81,12 +82,12 @@ suite('Extension Test Suite', () => {
 			return resolvedUrl;
 		});
 		const opened: string[] = [];
-		const opener = mock.method(vscode.env, 'openExternal', async (uri: vscode.Uri) => {
+		const opener = mock.method(hostActions, 'openExternal', async (uri: vscode.Uri) => {
 			opened.push(uri.toString(true));
 			return true;
 		});
 		const copied: string[] = [];
-		const clipboard = mock.method(vscode.env.clipboard, 'writeText', async (text: string) => {
+		const clipboard = mock.method(hostActions, 'writeClipboardText', async (text: string) => {
 			copied.push(text);
 		});
 		try {
