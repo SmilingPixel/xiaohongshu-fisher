@@ -1,5 +1,43 @@
 # Changelog / 更新日志
 
+## [0.2.0]
+
+### 新增
+
+- 侧栏笔记条目展示更丰富的元数据（媒体类型图标、作者、点赞/收藏数与发布时间），悬停可查看完整统计与摘要。
+- 侧栏笔记条目新增行内与右键操作：**在浏览器中打开**和**复制笔记链接**。
+- 搜索支持最近搜索历史（Quick Pick 选择、单条删除与清空），搜索结果视图标题栏显示当前关键词并新增**刷新搜索结果**命令。
+- 内置阅读页支持点击话题标签直接发起搜索，并为视频笔记新增提示与“在浏览器中观看”入口。
+
+### 变更
+
+- 刷新列表、搜索及加载更多时，在对应侧栏视图标题栏显示加载进度。
+- 搜索命令支持直接传入关键词并自动聚焦搜索结果视图。
+
+### 修复
+
+- 修复点击侧栏“加载更多”条目时冗余弹出列表选择框的问题。
+- 修复列表非空时刷新或分页出错未明显提示的问题，保留已有列表并在顶部展示重试项与警告提示。
+- 修复内置阅读页在切换笔记或关闭面板时未主动中止进行中详情请求的问题。
+
+### Added
+
+- Enriched sidebar note items with media type icons, author names, compact like/save counts, publish dates, and detailed plain-text tooltips.
+- Added inline and context menu actions on sidebar note items to **Open in Browser** and **Copy Note Link**.
+- Added recent search history in a Quick Pick (with individual removal and clear support), active keyword display in the Search Results view title, and a **Refresh Search Results** command.
+- Made topic tags clickable in the built-in note reader to trigger searches directly, and added a video note notice with a **Watch in Browser** action.
+
+### Changed
+
+- Added per-view progress indicators when refreshing feeds, searching, or loading more items.
+- Allowed the search command to accept an initial query directly and automatically focus the Search Results view.
+
+### Fixed
+
+- Passed the target feed key directly from sidebar **Load More** items to avoid a redundant Quick Pick prompt.
+- Surfaced feed refresh and pagination errors on non-empty lists with a top retry item and warning notification while preserving existing items.
+- Aborted in-flight note detail requests via `AbortController` when switching notes or closing the reader panel.
+
 ## [0.1.1]
 
 ### 新增
