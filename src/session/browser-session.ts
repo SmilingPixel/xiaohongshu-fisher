@@ -5,6 +5,7 @@ import type { BrowserContext, Page, Response } from 'playwright';
 import { chromium } from 'playwright';
 import type * as vscode from 'vscode';
 import { diagnoseBrowserStartup } from './browser-startup';
+import { HeadlessUserAgentCache, type HeadlessUserAgentStorage } from './headless-user-agent';
 import { detectLoginState, isAuthenticatedUserResponse, type LoginDetection } from './login-state';
 import { LOGIN_TERMINAL_STATES, type LoginSnapshot, type LoginStatus } from './login-model';
 import { LoginQrClient, type LoginQrFailure } from './login-qr-client';
@@ -34,6 +35,7 @@ export class BrowserSession implements vscode.Disposable {
 	private loginPage?: Page;
 	private qrClient?: LoginQrClient;
 	private readonly profilePath: string;
+	private readonly userAgentCache: HeadlessUserAgentCache;
 	private readonly loginListeners = new Set<LoginSnapshotListener>();
 	private readonly authenticatedPages = new WeakSet<Page>();
 	private loginPoll?: NodeJS.Timeout;
@@ -48,8 +50,13 @@ export class BrowserSession implements vscode.Disposable {
 	constructor(
 		storageUri: vscode.Uri,
 		private readonly logger?: ExtensionLogger,
+		userAgentStorage?: HeadlessUserAgentStorage,
 	) {
 		this.profilePath = path.join(storageUri.fsPath, PROFILE_DIRECTORY);
+		this.userAgentCache = new HeadlessUserAgentCache({
+			storage: userAgentStorage,
+			probe: () => this.probeHeadlessUserAgent(),
+		});
 	}
 
 	onLoginSnapshot(listener: LoginSnapshotListener): vscode.Disposable {
@@ -671,8 +678,14 @@ export class BrowserSession implements vscode.Disposable {
 		}
 	}
 
-	/** Use the installed runtime's UA so its version and platform stay current. */
+	/** Use the installed runtime's UA (cached per Playwright version) so version and platform stay current. */
 	private async getHeadlessUserAgent(): Promise<string> {
+		const resolved = await this.userAgentCache.resolve();
+		this.logger?.debug('Headless Chromium User-Agent configured (source: %s).', resolved.source);
+		return resolved.userAgent;
+	}
+
+	private async probeHeadlessUserAgent(): Promise<string> {
 		const browser = await chromium.launch({ headless: true });
 		try {
 			const connection = await browser.newBrowserCDPSession();
@@ -680,8 +693,7 @@ export class BrowserSession implements vscode.Disposable {
 			// The default HeadlessChrome token causes session activation to be rejected.
 			// Set the context UA, keeping request headers and navigator.userAgent aligned
 			// for every login/content page without modifying other browser properties.
-			this.logger?.debug('Headless Chromium User-Agent configured (source: runtime).');
-			return userAgent.replace('HeadlessChrome/', 'Chrome/');
+			return userAgent;
 		} finally {
 			await browser.close();
 		}

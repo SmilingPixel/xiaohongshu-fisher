@@ -220,7 +220,7 @@ export function activate(context: vscode.ExtensionContext): void {
 		l10n.config({ contents: vscode.l10n.bundle });
 	}
 	const logger = new ExtensionLogger();
-	const session = new BrowserSession(context.globalStorageUri, logger);
+	const session = new BrowserSession(context.globalStorageUri, logger, context.globalState);
 	const source = new XiaohongshuPageSource(session, logger);
 	const application = new ContentApplicationService(source, logger);
 	const loginQrImageProvider = new LoginQrImageProvider();
