@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import { test } from 'node:test';
+import { BrowserSession } from '../../session/browser-session';
 import { diagnoseBrowserStartup } from '../../session/browser-startup';
+
+const nodeRequire = createRequire(__filename);
 
 test('identifies the missing shared library in Chromium stderr without exposing launch arguments', () => {
 	const failure = diagnoseBrowserStartup(
@@ -121,4 +125,44 @@ test('bounds extracted library names and excludes paths and trailing diagnostic 
 	);
 	assert.equal(failure.missingLibraries.length, 20);
 	assert.doesNotMatch(failure.error.message, /libtest20|private|trailing/);
+});
+
+test('recognizes missing Playwright module errors without exposing require stacks', () => {
+	const failure = diagnoseBrowserStartup(
+		Object.assign(
+			new Error(
+				"Cannot find module 'playwright'\nRequire stack:\n- /private/out/browser-session.js",
+			),
+			{ code: 'MODULE_NOT_FOUND' },
+		),
+	);
+	assert.equal(failure.category, 'module-missing');
+	assert.equal(failure.error.code, 'browser-startup');
+	assert.match(failure.error.message, /Playwright dependency is missing/);
+	assert.doesNotMatch(failure.error.message, /private|Require stack/);
+});
+
+test('loading BrowserSession does not eagerly load playwright', () => {
+	assert.equal(typeof BrowserSession, 'function');
+	const playwrightEntry = nodeRequire.resolve('playwright');
+	assert.equal(nodeRequire.cache[playwrightEntry], undefined);
+});
+
+test('recognizes missing Playwright module errors without exposing require stacks', () => {
+	const failure = diagnoseBrowserStartup(
+		Object.assign(
+			new Error("Cannot find module 'playwright'\nRequire stack:\n- /private/out/browser-session.js"),
+			{ code: 'MODULE_NOT_FOUND' },
+		),
+	);
+	assert.equal(failure.category, 'module-missing');
+	assert.equal(failure.error.code, 'browser-startup');
+	assert.match(failure.error.message, /Playwright dependency is missing/);
+	assert.doesNotMatch(failure.error.message, /private|Require stack/);
+});
+
+test('loading BrowserSession does not eagerly load playwright', () => {
+	assert.equal(typeof BrowserSession, 'function');
+	const playwrightEntry = nodeRequire.resolve('playwright');
+	assert.equal(nodeRequire.cache[playwrightEntry], undefined);
 });
