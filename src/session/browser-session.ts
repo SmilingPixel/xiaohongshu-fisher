@@ -1,8 +1,7 @@
 import * as l10n from '@vscode/l10n';
 import { mkdir, rm } from 'node:fs/promises';
 import path from 'node:path';
-import type { BrowserContext, Page, Response } from 'playwright';
-import { chromium } from 'playwright';
+import type { BrowserContext, BrowserType, Page, Response } from 'playwright';
 import type * as vscode from 'vscode';
 import { diagnoseBrowserStartup } from './browser-startup';
 import { HeadlessUserAgentCache, type HeadlessUserAgentStorage } from './headless-user-agent';
@@ -32,6 +31,7 @@ type LoginSnapshotListener = (snapshot: LoginSnapshot) => void;
 export class BrowserSession implements vscode.Disposable {
 	private context?: BrowserContext;
 	private opening?: Promise<BrowserContext>;
+	private chromiumLoader?: Promise<BrowserType>;
 	private loginPage?: Page;
 	private qrClient?: LoginQrClient;
 	private readonly profilePath: string;
@@ -660,6 +660,7 @@ export class BrowserSession implements vscode.Disposable {
 	private async launchContext(): Promise<BrowserContext> {
 		this.logger?.info('Launching persistent headless Chromium browser.');
 		try {
+			const chromium = await this.loadChromium();
 			await mkdir(this.profilePath, { recursive: true });
 			const userAgent = await this.getHeadlessUserAgent();
 			return await chromium.launchPersistentContext(this.profilePath, {
@@ -678,6 +679,19 @@ export class BrowserSession implements vscode.Disposable {
 		}
 	}
 
+	/** Load Playwright on demand so extension activation stays fast and resilient. */
+	private loadChromium(): Promise<BrowserType> {
+		if (!this.chromiumLoader) {
+			this.chromiumLoader = import('playwright')
+				.then(({ chromium }) => chromium)
+				.catch((error) => {
+					this.chromiumLoader = undefined;
+					throw error;
+				});
+		}
+		return this.chromiumLoader;
+	}
+
 	/** Use the installed runtime's UA (cached per Playwright version) so version and platform stay current. */
 	private async getHeadlessUserAgent(): Promise<string> {
 		const resolved = await this.userAgentCache.resolve();
@@ -686,6 +700,7 @@ export class BrowserSession implements vscode.Disposable {
 	}
 
 	private async probeHeadlessUserAgent(): Promise<string> {
+		const chromium = await this.loadChromium();
 		const browser = await chromium.launch({ headless: true });
 		try {
 			const connection = await browser.newBrowserCDPSession();
