@@ -104,7 +104,9 @@ The repository includes `.github/workflows/publish.yml` to publish the extension
 
 ## Troubleshooting extension activation
 
-If installing the VSIX results in `command 'xiaohongshu-fisher.refreshHomeFeed' not found`, check **Output → Log (Extension Host)** for activation errors. If `playwright` or `playwright-core` cannot be found, reinstall dependencies, package the extension, replace the installed VSIX, and reload the window as described above. These modules are loaded before activation; if they are missing, no commands can be registered. Installing Chromium does not fix this issue.
+If installing the VSIX results in `command 'xiaohongshu-fisher.refreshHomeFeed' not found`, check **Output → Log (Extension Host)** for activation errors, reinstall dependencies, package the extension, replace the installed VSIX, and reload the window as described above.
+
+`playwright` and `playwright-core` are loaded on demand when starting the browser, so missing Playwright dependencies do not block command registration; if they are missing from the VSIX, browser startup reports a missing Playwright dependency and requires reinstalling the extension package (installing Chromium alone does not fix this issue).
 
 ## Troubleshooting the browser
 
