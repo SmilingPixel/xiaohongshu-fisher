@@ -89,6 +89,7 @@
 	"Reading the official login page…": "Reading the official login page…",
 	"Opening the official login page…": "Opening the official login page…",
 	"Check the Xiaohongshu Fisher startup diagnostics in Output and the browser troubleshooting instructions in the README.": "Check the Xiaohongshu Fisher startup diagnostics in Output and the browser troubleshooting instructions in the README.",
+	"The bundled Playwright dependency is missing. Reinstall the extension package and reload the VS Code window.": "The bundled Playwright dependency is missing. Reinstall the extension package and reload the VS Code window.",
 	"The headless Playwright Chromium runtime is missing. Run “Install Playwright Chromium” and retry. If already installed, reload the VS Code window.": "The headless Playwright Chromium runtime is missing. Run “Install Playwright Chromium” and retry. If already installed, reload the VS Code window.",
 	"Chromium system dependencies are missing ({libraries}). Run “Install Playwright Chromium” on the extension host and retry. On Linux, this installs system dependencies and may require sudo.": "Chromium system dependencies are missing ({libraries}). Run “Install Playwright Chromium” on the extension host and retry. On Linux, this installs system dependencies and may require sudo.",
 	"unknown": "unknown",
