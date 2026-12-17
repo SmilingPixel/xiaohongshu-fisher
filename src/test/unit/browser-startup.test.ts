@@ -147,22 +147,3 @@ test('loading BrowserSession does not eagerly load playwright', () => {
 	const playwrightEntry = nodeRequire.resolve('playwright');
 	assert.equal(nodeRequire.cache[playwrightEntry], undefined);
 });
-
-test('recognizes missing Playwright module errors without exposing require stacks', () => {
-	const failure = diagnoseBrowserStartup(
-		Object.assign(
-			new Error("Cannot find module 'playwright'\nRequire stack:\n- /private/out/browser-session.js"),
-			{ code: 'MODULE_NOT_FOUND' },
-		),
-	);
-	assert.equal(failure.category, 'module-missing');
-	assert.equal(failure.error.code, 'browser-startup');
-	assert.match(failure.error.message, /Playwright dependency is missing/);
-	assert.doesNotMatch(failure.error.message, /private|Require stack/);
-});
-
-test('loading BrowserSession does not eagerly load playwright', () => {
-	assert.equal(typeof BrowserSession, 'function');
-	const playwrightEntry = nodeRequire.resolve('playwright');
-	assert.equal(nodeRequire.cache[playwrightEntry], undefined);
-});
