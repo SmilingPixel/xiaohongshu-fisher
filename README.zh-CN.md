@@ -104,7 +104,9 @@ code --install-extension xiaohongshu-fisher-{version}.vsix --force
 
 ## 扩展激活故障排查
 
-若安装 VSIX 后出现 `command 'xiaohongshu-fisher.refreshHomeFeed' not found`，请在“输出 → Log (Extension Host)”查看激活错误。若提示找不到 `playwright` 或 `playwright-core`，请按上面的步骤重新安装依赖、打包、覆盖安装 VSIX 并重新加载窗口。扩展在激活前加载这些模块；缺少模块时，所有命令都无法注册，安装 Chromium 不能修复这个问题。
+若安装 VSIX 后出现 `command 'xiaohongshu-fisher.refreshHomeFeed' not found`，请在“输出 → Log (Extension Host)”查看激活错误，并按上面的步骤重新安装依赖、打包、覆盖安装 VSIX 并重新加载窗口。
+
+`playwright` 和 `playwright-core` 会在启动浏览器时按需加载，不会阻塞扩展激活和命令注册；若 VSIX 缺少这些依赖，启动浏览器时会提示缺少内置 Playwright 依赖，需重新安装扩展包（仅安装 Chromium 不能修复这个问题）。
 
 ## 浏览器故障排查
 

@@ -2,7 +2,13 @@ import * as l10n from '@vscode/l10n';
 import { SourceError } from '../models/source-error';
 
 type BrowserStartupCategory =
-	'runtime-missing' | 'dependencies' | 'sandbox' | 'profile-in-use' | 'permissions' | 'unknown';
+	| 'module-missing'
+	| 'runtime-missing'
+	| 'dependencies'
+	| 'sandbox'
+	| 'profile-in-use'
+	| 'permissions'
+	| 'unknown';
 
 export interface BrowserStartupFailure {
 	readonly category: BrowserStartupCategory;
@@ -22,7 +28,18 @@ export function diagnoseBrowserStartup(error: unknown): BrowserStartupFailure {
 	);
 	const missingLibraries = new Set<string>();
 
-	if (/Executable doesn't exist/i.test(reason)) {
+	if (
+		((error instanceof Error &&
+			'code' in error &&
+			(error.code === 'MODULE_NOT_FOUND' || error.code === 'ERR_MODULE_NOT_FOUND')) ||
+			/Cannot find (?:module|package)\s+['"]playwright(?:-core)?['"]/i.test(reason)) &&
+		/playwright(?:-core)?/i.test(reason)
+	) {
+		category = 'module-missing';
+		detail = l10n.t(
+			'The bundled Playwright dependency is missing. Reinstall the extension package and reload the VS Code window.',
+		);
+	} else if (/Executable doesn't exist/i.test(reason)) {
 		category = 'runtime-missing';
 		detail = l10n.t(
 			'The headless Playwright Chromium runtime is missing. Run “Install Playwright Chromium” and retry. If already installed, reload the VS Code window.',
