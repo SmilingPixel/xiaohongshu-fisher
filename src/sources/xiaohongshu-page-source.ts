@@ -22,6 +22,12 @@ const SEARCH_PATH = '/api/sns/web/v2/search/notes';
 const DETAIL_PATH = '/api/sns/web/v1/feed';
 const RESPONSE_LIMIT = 5 * 1024 * 1024;
 const RESPONSE_TIMEOUT = 20_000;
+export const MAX_NOTE_TOKENS = 500;
+
+interface NoteTokenEntry {
+	token: string;
+	source?: string;
+}
 
 interface Stream {
 	page: Page;
@@ -32,13 +38,17 @@ interface Stream {
 /** Reads official page responses, keeps pagination pages alive, and normalizes content for views. */
 export class XiaohongshuPageSource implements ContentSource {
 	private readonly streams = new Map<string, Stream>();
-	private readonly noteTokens = new Map<string, { token: string; source?: string }>();
+	private readonly noteTokens = new Map<string, NoteTokenEntry>();
+	private readonly maxNoteTokens: number;
 	private currentSearchKey?: string;
 
 	constructor(
 		private readonly session: BrowserSession,
 		private readonly logger?: ExtensionLogger,
-	) {}
+		maxNoteTokens = MAX_NOTE_TOKENS,
+	) {
+		this.maxNoteTokens = Math.max(1, maxNoteTokens);
+	}
 
 	getHomeFeed(cursor?: string, signal?: AbortSignal): Promise<PageResult<FeedItem>> {
 		return this.loadStream('home', `${SITE_ORIGIN}/`, HOME_FEED_PATH, cursor, signal);
@@ -391,13 +401,14 @@ export class XiaohongshuPageSource implements ContentSource {
 
 	private toPageResult(key: string, stream: Stream, payload: unknown): PageResult<FeedItem> {
 		const normalized = normalizePageResponse(payload, key === 'home' || key === 'explore');
+		const normalizedIds = new Set(normalized.items.map((entry) => entry.id));
 		for (const raw of this.getRawItems(payload)) {
-			const item = normalized.items.find((entry) => entry.id === getNoteId(raw));
+			const id = getNoteId(raw);
 			const token = getNoteToken(raw);
-			if (item && token.token) {
+			if (id && normalizedIds.has(id) && token.token) {
 				// Keep the platform source with its token; reader contexts use internal names.
 				const source = token.source ?? (key.startsWith('search:') ? 'pc_search' : 'pc_feed');
-				this.noteTokens.set(item.id, { token: token.token, source });
+				this.rememberNoteToken(id, { token: token.token, source });
 			}
 		}
 		stream.nextIndex += 1;
@@ -414,9 +425,33 @@ export class XiaohongshuPageSource implements ContentSource {
 		};
 	}
 
+	private rememberNoteToken(id: string, entry: NoteTokenEntry): void {
+		// Re-insert so updated keys move to the most-recently-used tail of the Map.
+		this.noteTokens.delete(id);
+		this.noteTokens.set(id, entry);
+		while (this.noteTokens.size > this.maxNoteTokens) {
+			const oldestKey = this.noteTokens.keys().next().value;
+			if (oldestKey === undefined) {
+				break;
+			}
+			this.noteTokens.delete(oldestKey);
+		}
+	}
+
+	private readNoteToken(id: string): NoteTokenEntry | undefined {
+		const entry = this.noteTokens.get(id);
+		if (!entry) {
+			return undefined;
+		}
+		// Refresh recency on read so actively opened notes are not evicted first.
+		this.noteTokens.delete(id);
+		this.noteTokens.set(id, entry);
+		return entry;
+	}
+
 	private getDetailUrl(id: string, context?: NoteSourceContext): string {
 		const url = new URL(`/explore/${encodeURIComponent(id)}`, SITE_ORIGIN);
-		const tokenInfo = this.noteTokens.get(id);
+		const tokenInfo = this.readNoteToken(id);
 		if (tokenInfo?.token) {
 			const source = tokenInfo.source ?? (context?.source === 'search' ? 'pc_search' : 'pc_feed');
 			url.searchParams.set('xsec_token', tokenInfo.token);
