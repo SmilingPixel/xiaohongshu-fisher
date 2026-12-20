@@ -204,3 +204,57 @@ test('preserves platform token sources and infers missing sources from their fee
 		assert.doesNotMatch(JSON.stringify(detail), /fixture-token-only|xsec_/);
 	}
 });
+
+test('bounds noteTokens with LRU eviction and refreshes recency on read', async (context) => {
+	let pageIndex = 0;
+	const pages = [
+		[
+			{ id: 'note-1', xsec_token: 'tok-1', note_card: { title: 'Note 1' } },
+			{ id: 'note-2', xsec_token: 'tok-2', note_card: { title: 'Note 2' } },
+		],
+		[{ id: 'note-3', xsec_token: 'tok-3', note_card: { title: 'Note 3' } }],
+		[{ id: 'note-1', xsec_token: 'tok-1-updated', note_card: { title: 'Note 1' } }],
+	];
+	const events = new EventEmitter();
+	const emitResponse = (): void => {
+		const items = pages[pageIndex] ?? [];
+		pageIndex += 1;
+		events.emit('response', {
+			url: () => 'https://edith.xiaohongshu.com/api/sns/web/v2/search/notes',
+			status: () => 200,
+			headers: () => ({}),
+			json: async () => ({ success: true, data: { items, has_more: pageIndex < pages.length } }),
+		});
+	};
+	const page = Object.assign(events, {
+		goto: async () => emitResponse(),
+		evaluate: async () => emitResponse(),
+		close: async () => {
+			events.emit('close');
+		},
+	}) as unknown as Page;
+	const session = {
+		openPage: async () => page,
+		dispose: async () => undefined,
+	} as unknown as BrowserSession;
+
+	const source = new XiaohongshuPageSource(session, undefined, 2);
+	context.after(() => source.dispose());
+	const signal = AbortSignal.timeout(1_000);
+
+	const first = await source.searchNotes('lru', undefined, signal);
+	// Reading note-1 refreshes its recency so note-2 becomes the oldest entry.
+	assert.equal(new URL(source.getNoteUrl('note-1')).searchParams.get('xsec_token'), 'tok-1');
+
+	const second = await source.searchNotes('lru', first.nextCursor, signal);
+	assert.equal(new URL(source.getNoteUrl('note-2')).searchParams.get('xsec_token'), null);
+	assert.equal(new URL(source.getNoteUrl('note-1')).searchParams.get('xsec_token'), 'tok-1');
+	assert.equal(new URL(source.getNoteUrl('note-3')).searchParams.get('xsec_token'), 'tok-3');
+
+	await source.searchNotes('lru', second.nextCursor, signal);
+	assert.equal(
+		new URL(source.getNoteUrl('note-1')).searchParams.get('xsec_token'),
+		'tok-1-updated',
+	);
+	assert.equal(new URL(source.getNoteUrl('note-3')).searchParams.get('xsec_token'), 'tok-3');
+});
