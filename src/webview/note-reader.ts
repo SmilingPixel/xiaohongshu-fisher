@@ -10,7 +10,7 @@ export class NoteReader implements vscode.Disposable {
 	private item?: FeedItem;
 	private requestVersion = 0;
 	private requestController?: AbortController;
-	private readonly disposables: vscode.Disposable[] = [];
+	private readonly panelDisposables: vscode.Disposable[] = [];
 
 	constructor(private readonly application: ContentApplicationService) {}
 
@@ -28,8 +28,16 @@ export class NoteReader implements vscode.Disposable {
 
 	dispose(): void {
 		this.cancelPendingRequest();
-		this.disposables.forEach((disposable) => disposable.dispose());
+		this.disposePanelListeners();
 		this.panel?.dispose();
+		this.panel = undefined;
+		this.item = undefined;
+	}
+
+	private disposePanelListeners(): void {
+		for (const disposable of this.panelDisposables.splice(0)) {
+			disposable.dispose();
+		}
 	}
 
 	private cancelPendingRequest(): void {
@@ -52,14 +60,13 @@ export class NoteReader implements vscode.Disposable {
 			},
 		);
 		this.panel = panel;
-		this.disposables.push(
+		this.panelDisposables.push(
 			panel.webview.onDidReceiveMessage((value: unknown) => this.onMessage(value)),
-		);
-		this.disposables.push(
 			panel.onDidDispose(() => {
 				this.cancelPendingRequest();
 				this.panel = undefined;
 				this.item = undefined;
+				this.disposePanelListeners();
 			}),
 		);
 		return panel;
