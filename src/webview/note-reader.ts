@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import type { FeedItem } from '../models/content';
+import type { FeedItem, NoteSource } from '../models/content';
 import { SourceError } from '../models/source-error';
 import type { ContentApplicationService } from '../application/content-service';
 import { escapeHtml, isReaderMessage, renderNoteDetail, renderReaderHtml } from './reader-security';
@@ -8,14 +8,16 @@ import { escapeHtml, isReaderMessage, renderNoteDetail, renderReaderHtml } from 
 export class NoteReader implements vscode.Disposable {
 	private panel?: vscode.WebviewPanel;
 	private item?: FeedItem;
+	private source: NoteSource = 'external';
 	private requestVersion = 0;
 	private requestController?: AbortController;
 	private readonly panelDisposables: vscode.Disposable[] = [];
 
 	constructor(private readonly application: ContentApplicationService) {}
 
-	async open(item: FeedItem): Promise<void> {
+	async open(item: FeedItem, source: NoteSource = 'external'): Promise<void> {
 		this.item = item;
+		this.source = source;
 		const panel = this.getPanel();
 		panel.title = item.title;
 		panel.webview.html = renderReaderHtml(
@@ -23,7 +25,7 @@ export class NoteReader implements vscode.Disposable {
 			`<p>${escapeHtml(vscode.l10n.t('Reading note…'))}</p>`,
 			vscode.env.language,
 		);
-		await this.loadDetail(item);
+		await this.loadDetail(item, source);
 	}
 
 	dispose(): void {
@@ -32,6 +34,7 @@ export class NoteReader implements vscode.Disposable {
 		this.panel?.dispose();
 		this.panel = undefined;
 		this.item = undefined;
+		this.source = 'external';
 	}
 
 	private disposePanelListeners(): void {
@@ -66,6 +69,7 @@ export class NoteReader implements vscode.Disposable {
 				this.cancelPendingRequest();
 				this.panel = undefined;
 				this.item = undefined;
+				this.source = 'external';
 				this.disposePanelListeners();
 			}),
 		);
@@ -84,14 +88,14 @@ export class NoteReader implements vscode.Disposable {
 			return;
 		}
 		if (value.command === 'retry') {
-			await this.loadDetail(this.item);
+			await this.loadDetail(this.item, this.source);
 			return;
 		}
 		// Resolve access parameters in the host command, never in WebView HTML or messages.
 		await vscode.commands.executeCommand('xiaohongshu-fisher.openInBrowser', this.item);
 	}
 
-	private async loadDetail(item: FeedItem): Promise<void> {
+	private async loadDetail(item: FeedItem, source: NoteSource): Promise<void> {
 		const panel = this.panel;
 		if (!panel) {
 			return;
@@ -106,7 +110,7 @@ export class NoteReader implements vscode.Disposable {
 				item.id,
 				{
 					noteUrl: item.noteUrl,
-					source: 'external',
+					source,
 				},
 				controller.signal,
 			);

@@ -46,7 +46,9 @@ export interface PageResult<T> {
 
 export type SessionStatus = 'unknown' | 'logged-out' | 'logged-in' | 'expired';
 
+export type NoteSource = 'home' | 'explore' | 'search' | 'external';
+
 export interface NoteSourceContext {
 	readonly noteUrl?: string;
-	readonly source?: 'home' | 'explore' | 'search' | 'external';
+	readonly source?: NoteSource;
 }
