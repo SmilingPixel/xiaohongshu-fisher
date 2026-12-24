@@ -3,6 +3,7 @@ import * as vscode from 'vscode';
 import { ContentApplicationService, type FeedKey } from './application/content-service';
 import type { FeedItem } from './models/content';
 import { SourceError } from './models/source-error';
+import { parseTrustedXiaohongshuUrl } from './models/xiaohongshu-url';
 import { BrowserSession } from './session/browser-session';
 import { LoginQrImageProvider } from './session/login-qr-image-provider';
 import { XiaohongshuPageSource } from './sources/xiaohongshu-page-source';
@@ -93,25 +94,15 @@ function getTrustedNoteUrl(
 		return undefined;
 	}
 
-	try {
-		const url = new URL(candidate);
-		if (
-			url.protocol !== 'https:' ||
-			url.username ||
-			url.password ||
-			url.port ||
-			!(url.hostname === 'xiaohongshu.com' || url.hostname.endsWith('.xiaohongshu.com'))
-		) {
-			return undefined;
-		}
-		const noteId = /^\/explore\/([a-zA-Z0-9_-]+)\/?$/.exec(url.pathname)?.[1];
-		if (noteId && !url.searchParams.get('xsec_token')) {
-			return vscode.Uri.parse(resolveNoteUrl(noteId));
-		}
-		return vscode.Uri.parse(url.toString());
-	} catch {
+	const url = parseTrustedXiaohongshuUrl(candidate);
+	if (!url) {
 		return undefined;
 	}
+	const noteId = /^\/explore\/([a-zA-Z0-9_-]+)\/?$/.exec(url.pathname)?.[1];
+	if (noteId && !url.searchParams.get('xsec_token')) {
+		return vscode.Uri.parse(resolveNoteUrl(noteId));
+	}
+	return vscode.Uri.parse(url.toString());
 }
 
 async function promptSearchQuery(

@@ -5,6 +5,7 @@ import {
 	type LoginSnapshot,
 	type LoginStatus,
 } from '../session/login-model';
+import { escapeHtml } from './html';
 
 const OFFICIAL_HOME_URL = 'https://www.xiaohongshu.com/';
 
@@ -65,20 +66,6 @@ export function serializeScriptData(value: unknown): string {
 	return JSON.stringify(value).replace(
 		/[<>&\u2028\u2029]/g,
 		(character) => '\\u' + character.charCodeAt(0).toString(16).padStart(4, '0'),
-	);
-}
-
-function escapeHtml(value: string): string {
-	return value.replace(
-		/[&<>"']/g,
-		(character) =>
-			({
-				'&': '&amp;',
-				'<': '&lt;',
-				'>': '&gt;',
-				'"': '&quot;',
-				"'": '&#39;',
-			})[character] ?? character,
 	);
 }
 
