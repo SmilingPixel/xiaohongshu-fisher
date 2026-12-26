@@ -1,7 +1,7 @@
 import * as assert from 'assert';
 import * as vscode from 'vscode';
 import { mock } from 'node:test';
-import { hostActions } from '../extension';
+import { deactivate, hostActions } from '../extension';
 import { XiaohongshuPageSource } from '../sources/xiaohongshu-page-source';
 
 const commandIds = [
@@ -111,6 +111,23 @@ suite('Extension Test Suite', () => {
 			clipboard.mock.restore();
 			opener.mock.restore();
 			resolver.mock.restore();
+		}
+	});
+
+	test('awaits asynchronous page-source cleanup once on deactivate', async () => {
+		await extension.activate();
+		let finished = false;
+		const disposeMock = mock.method(XiaohongshuPageSource.prototype, 'dispose', async () => {
+			await new Promise((resolve) => setTimeout(resolve, 10));
+			finished = true;
+		});
+		try {
+			await deactivate();
+			assert.strictEqual(finished, true);
+			await deactivate();
+			assert.strictEqual(disposeMock.mock.callCount(), 1);
+		} finally {
+			disposeMock.mock.restore();
 		}
 	});
 });

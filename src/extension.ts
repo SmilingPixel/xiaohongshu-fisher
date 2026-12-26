@@ -36,6 +36,8 @@ export const hostActions = {
 	writeClipboardText: (text: string): Thenable<void> => vscode.env.clipboard.writeText(text),
 };
 
+let pendingDeactivation: (() => Promise<void>) | undefined;
+
 function withViewProgress<T>(key: FeedKey, task: () => Promise<T>): Thenable<T> {
 	return vscode.window.withProgress({ location: { viewId: VIEW_IDS[key] } }, task);
 }
@@ -233,21 +235,30 @@ export function activate(context: vscode.ExtensionContext): void {
 		searchResults: new StatusTreeProvider('search', `${COMMAND_PREFIX}searchNotes`),
 	};
 
+	let runtimeDisposal: Promise<void> | undefined;
+	const disposeRuntime = (): Promise<void> => {
+		if (!runtimeDisposal) {
+			application.dispose();
+			runtimeDisposal = source.dispose();
+		}
+		return runtimeDisposal;
+	};
+	pendingDeactivation = disposeRuntime;
+
+	// BrowserSession is disposed via source.dispose() so stream pages close before the browser context.
 	context.subscriptions.push(
 		logger,
-		session,
 		loginQrImageProvider,
 		loginAssistant,
 		reader,
-		{ dispose: () => application.dispose() },
+		{
+			dispose: () => {
+				void disposeRuntime();
+			},
+		},
 		...Object.values(providers),
 	);
 	logger.info('Extension activated (remote: %s).', Boolean(vscode.env.remoteName));
-	context.subscriptions.push({
-		dispose: () => {
-			void source.dispose();
-		},
-	});
 	const searchTreeView = vscode.window.createTreeView(VIEW_IDS.search, {
 		treeDataProvider: providers.searchResults,
 	});
@@ -413,4 +424,13 @@ export function activate(context: vscode.ExtensionContext): void {
 			);
 		}
 	});
+}
+
+/** Awaits asynchronous browser and page-stream cleanup when the extension host shuts down. */
+export async function deactivate(): Promise<void> {
+	const cleanup = pendingDeactivation;
+	pendingDeactivation = undefined;
+	if (cleanup) {
+		await cleanup();
+	}
 }
