@@ -2,7 +2,9 @@ import * as l10n from '@vscode/l10n';
 import { randomBytes } from 'node:crypto';
 import type { NoteDetail } from '../models/content';
 import { IMAGE_HOSTS, trustedImageUrl } from '../models/image-url';
+import { escapeHtml } from './html';
 
+export { escapeHtml } from './html';
 export { trustedImageUrl } from '../models/image-url';
 
 export type ReaderMessage =
@@ -35,20 +37,6 @@ export function isReaderMessage(value: unknown): value is ReaderMessage {
 		return trimmed.length > 0 && trimmed.length <= MAX_TOPIC_LENGTH;
 	}
 	return false;
-}
-
-export function escapeHtml(value: string): string {
-	return value.replace(
-		/[&<>"']/g,
-		(character) =>
-			({
-				'&': '&amp;',
-				'<': '&lt;',
-				'>': '&gt;',
-				'"': '&quot;',
-				"'": '&#39;',
-			})[character] ?? character,
-	);
 }
 
 function formatStats(detail: NoteDetail, language: string): string {

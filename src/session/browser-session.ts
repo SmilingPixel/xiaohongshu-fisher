@@ -10,6 +10,7 @@ import { LOGIN_TERMINAL_STATES, type LoginSnapshot, type LoginStatus } from './l
 import { LoginQrClient, type LoginQrFailure } from './login-qr-client';
 import { renderLoginQrPng } from './login-qr-renderer';
 import type { LoginQrChallenge } from './login-qr';
+import { isTrustedXiaohongshuUrl } from '../models/xiaohongshu-url';
 import {
 	classifyOfficialErrorRedirect,
 	type OfficialPageError,
@@ -482,7 +483,7 @@ export class BrowserSession implements vscode.Disposable {
 			this.publishOfficialPageError(error, 'login-navigation');
 			return;
 		}
-		if (!this.isTrustedLoginPage(url)) {
+		if (!isTrustedXiaohongshuUrl(url)) {
 			this.publishTerminal(
 				{
 					status: 'page-error',
@@ -575,21 +576,6 @@ export class BrowserSession implements vscode.Disposable {
 
 	private canContinueLogin(status: LoginStatus): boolean {
 		return status === 'loading' || status === 'waiting-scan';
-	}
-
-	private isTrustedLoginPage(value: string): boolean {
-		try {
-			const url = new URL(value);
-			return (
-				url.protocol === 'https:' &&
-				!url.username &&
-				!url.password &&
-				!url.port &&
-				(url.hostname === 'xiaohongshu.com' || url.hostname.endsWith('.xiaohongshu.com'))
-			);
-		} catch {
-			return false;
-		}
 	}
 
 	private toLoginSnapshot(detection: LoginDetection): LoginSnapshot {

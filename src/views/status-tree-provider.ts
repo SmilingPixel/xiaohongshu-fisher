@@ -8,6 +8,7 @@ const COMMAND_PREFIX = 'xiaohongshu-fisher.';
 
 export class StatusTreeItem extends vscode.TreeItem {
 	readonly note?: FeedItem;
+	readonly feedKey?: FeedKey;
 
 	constructor(
 		label: string,
@@ -15,12 +16,14 @@ export class StatusTreeItem extends vscode.TreeItem {
 		command?: vscode.Command,
 		contextValue = 'status',
 		note?: FeedItem,
+		feedKey?: FeedKey,
 	) {
 		super(label, vscode.TreeItemCollapsibleState.None);
 		this.description = description;
 		this.contextValue = contextValue;
 		this.command = command;
 		this.note = note;
+		this.feedKey = feedKey;
 	}
 }
 
@@ -146,10 +149,11 @@ export class StatusTreeProvider
 			{
 				command: `${COMMAND_PREFIX}openNote`,
 				title: vscode.l10n.t('Open Note'),
-				arguments: [item],
+				arguments: [item, this.feedKey],
 			},
 			'note',
 			item,
+			this.feedKey,
 		);
 		treeItem.iconPath = new vscode.ThemeIcon(getMediaTypeIconId(item.mediaType));
 		treeItem.tooltip = formatNoteTooltip(item, language);

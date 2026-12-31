@@ -1,8 +1,9 @@
 import * as l10n from '@vscode/l10n';
 import * as vscode from 'vscode';
 import { ContentApplicationService, type FeedKey } from './application/content-service';
-import type { FeedItem } from './models/content';
+import type { FeedItem, NoteSource } from './models/content';
 import { SourceError } from './models/source-error';
+import { parseTrustedXiaohongshuUrl } from './models/xiaohongshu-url';
 import { BrowserSession } from './session/browser-session';
 import { LoginQrImageProvider } from './session/login-qr-image-provider';
 import { XiaohongshuPageSource } from './sources/xiaohongshu-page-source';
@@ -81,6 +82,27 @@ function extractFeedItem(value: unknown): FeedItem | undefined {
 	return undefined;
 }
 
+function extractNoteSource(value: unknown, sourceArg?: unknown): NoteSource {
+	let candidate = sourceArg;
+	if (
+		candidate === undefined &&
+		typeof value === 'object' &&
+		value !== null &&
+		'feedKey' in value
+	) {
+		candidate = value.feedKey;
+	}
+	if (
+		candidate === 'home' ||
+		candidate === 'explore' ||
+		candidate === 'search' ||
+		candidate === 'external'
+	) {
+		return candidate;
+	}
+	return 'external';
+}
+
 function getTrustedNoteUrl(
 	value: unknown,
 	resolveNoteUrl: (id: string) => string,
@@ -93,25 +115,15 @@ function getTrustedNoteUrl(
 		return undefined;
 	}
 
-	try {
-		const url = new URL(candidate);
-		if (
-			url.protocol !== 'https:' ||
-			url.username ||
-			url.password ||
-			url.port ||
-			!(url.hostname === 'xiaohongshu.com' || url.hostname.endsWith('.xiaohongshu.com'))
-		) {
-			return undefined;
-		}
-		const noteId = /^\/explore\/([a-zA-Z0-9_-]+)\/?$/.exec(url.pathname)?.[1];
-		if (noteId && !url.searchParams.get('xsec_token')) {
-			return vscode.Uri.parse(resolveNoteUrl(noteId));
-		}
-		return vscode.Uri.parse(url.toString());
-	} catch {
+	const url = parseTrustedXiaohongshuUrl(candidate);
+	if (!url) {
 		return undefined;
 	}
+	const noteId = /^\/explore\/([a-zA-Z0-9_-]+)\/?$/.exec(url.pathname)?.[1];
+	if (noteId && !url.searchParams.get('xsec_token')) {
+		return vscode.Uri.parse(resolveNoteUrl(noteId));
+	}
+	return vscode.Uri.parse(url.toString());
 }
 
 async function promptSearchQuery(
@@ -344,10 +356,10 @@ export function activate(context: vscode.ExtensionContext): void {
 			return withViewProgress(targetKey, () => application.loadMore(targetKey));
 		}
 	});
-	registerCommand(context, 'openNote', async (value: unknown) => {
+	registerCommand(context, 'openNote', async (value: unknown, sourceArg?: unknown) => {
 		const item = extractFeedItem(value);
 		if (item) {
-			await reader.open(item);
+			await reader.open(item, extractNoteSource(value, sourceArg));
 			return;
 		}
 		void vscode.window.showWarningMessage(

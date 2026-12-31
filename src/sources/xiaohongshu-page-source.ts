@@ -8,6 +8,7 @@ import type {
 	SessionStatus,
 } from '../models/content';
 import { SourceError } from '../models/source-error';
+import { isXiaohongshuHost } from '../models/xiaohongshu-url';
 import { getNoteId, getNoteToken, normalizeNoteDetail, normalizePageResponse } from './normalize';
 import type { ContentSource } from './content-source';
 import type { Frame, Page, Request, Response } from 'playwright';
@@ -214,7 +215,7 @@ export class XiaohongshuPageSource implements ContentSource {
 		let requestStarted = false;
 		const onRequest = (request: Request): void => {
 			const url = new URL(request.url());
-			if (this.isAllowedHost(url.hostname) && url.pathname === path) {
+			if (isXiaohongshuHost(url.hostname) && url.pathname === path) {
 				requestStarted = true;
 			}
 		};
@@ -285,7 +286,7 @@ export class XiaohongshuPageSource implements ContentSource {
 			const onResponse = (response: Response): void => {
 				try {
 					const url = new URL(response.url());
-					if (this.isAllowedHost(url.hostname) && url.pathname === path) {
+					if (isXiaohongshuHost(url.hostname) && url.pathname === path) {
 						finish(undefined, response);
 					}
 				} catch {
@@ -340,7 +341,7 @@ export class XiaohongshuPageSource implements ContentSource {
 	}
 
 	private async readResponse(response: Response): Promise<unknown> {
-		if (!this.isAllowedHost(new URL(response.url()).hostname)) {
+		if (!isXiaohongshuHost(new URL(response.url()).hostname)) {
 			throw new SourceError(
 				'access-restricted',
 				l10n.t('The page returned data from an unofficial domain.'),
@@ -458,10 +459,6 @@ export class XiaohongshuPageSource implements ContentSource {
 			url.searchParams.set('xsec_source', source);
 		}
 		return url.toString();
-	}
-
-	private isAllowedHost(hostname: string): boolean {
-		return hostname === 'xiaohongshu.com' || hostname.endsWith('.xiaohongshu.com');
 	}
 
 	private getRawItems(value: unknown): unknown[] {
